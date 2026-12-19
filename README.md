@@ -71,7 +71,7 @@ Issues und Pull Requests sind willkommen. Bitte vor einem Pull Request lokal `li
 
 ## Lizenz
 
-_Noch festzulegen._ Bis zur Entscheidung gilt: alle Rechte vorbehalten. Die eingebetteten Schriften Fraunces und DM Sans stehen unter der SIL Open Font License 1.1 (siehe [docs/licenses](docs/licenses)).
+GPL-3.0. Die eingebetteten Schriften Fraunces und DM Sans stehen unter der SIL Open Font License 1.1 (siehe [docs/licenses](docs/licenses)).
 
 ## Hinweis
 
