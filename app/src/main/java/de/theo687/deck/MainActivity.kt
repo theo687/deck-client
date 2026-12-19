@@ -35,7 +35,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.theo687.deck.ui.boards.BoardScreen
 import de.theo687.deck.ui.boards.BoardsScreen
+import de.theo687.deck.ui.changes.ChangesScreen
 import de.theo687.deck.ui.login.LoginScreen
+import de.theo687.deck.ui.settings.SettingsScreen
 import de.theo687.deck.ui.tasks.TasksScreen
 import de.theo687.deck.ui.theme.DeckTheme
 import de.theo687.deck.ui.theme.ThemeMode
@@ -62,7 +64,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab(val label: String) { Boards("Boards"), Tasks("Aufgaben") }
+private enum class Tab(val label: String) { Boards("Boards"), Tasks("Aufgaben"), Changes("Änderungen"), Settings("Einstellungen") }
 
 @Composable
 private fun MainShell(vm: MainViewModel, me: String) {
@@ -75,6 +77,9 @@ private fun MainShell(vm: MainViewModel, me: String) {
     val tasks by vm.tasks.collectAsStateWithLifecycle()
     val pending by vm.pendingCount.collectAsStateWithLifecycle()
     val comments by vm.comments.collectAsStateWithLifecycle()
+    val events by vm.events.collectAsStateWithLifecycle()
+    val unread by vm.unreadEvents.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) {
@@ -100,7 +105,11 @@ private fun MainShell(vm: MainViewModel, me: String) {
             if (openBoardId == null && openCardId == null) {
                 NavigationBar {
                     Tab.entries.forEach {
-                        NavigationBarItem(selected = tab == it, onClick = { tab = it }, icon = {}, label = { Text(it.label) }, alwaysShowLabel = true)
+                        NavigationBarItem(
+                            selected = tab == it, onClick = { tab = it }, icon = {},
+                            label = { Text(if (it == Tab.Changes && unread > 0) "${it.label} ($unread)" else it.label, maxLines = 1) },
+                            alwaysShowLabel = true,
+                        )
                     }
                 }
             }
@@ -138,6 +147,8 @@ private fun MainShell(vm: MainViewModel, me: String) {
                     )
                 }
                 tab == Tab.Boards -> BoardsScreen(boards, onOpen = { openBoardId = it.id; openBoardTitle = it.title }, onLogout = vm::logout)
+                tab == Tab.Changes -> ChangesScreen(events, onOpenCard = { openCardId = it }, onSeen = vm::markEventsRead)
+                tab == Tab.Settings -> SettingsScreen(settings, account = me, onChange = vm::updateSettings, onLogout = vm::logout)
                 else -> TasksScreen(tasks, me, onToggle = { vm.togglePerson(it, me) }, onTick = { vm.toggleDone(it) }, onOpen = { openCardId = it })
             }
             if (pending > 0) {

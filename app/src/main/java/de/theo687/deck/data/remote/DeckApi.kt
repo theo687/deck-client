@@ -3,6 +3,7 @@ package de.theo687.deck.data.remote
 import de.theo687.deck.data.auth.Credentials
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -70,6 +71,18 @@ import okhttp3.Credentials as BasicAuth
     @Serializable data class Data(val data: List<CommentDto> = emptyList())
 }
 
+/** Eintrag der Nextcloud-Notifications-API (nur [app] == "deck" ist für uns relevant). */
+@Serializable data class NcNotification(
+    @SerialName("notification_id") val id: Long,
+    val app: String = "",
+    val subject: String = "",
+    val message: String = "",
+)
+
+@Serializable private data class OcsNotifications(val ocs: Data) {
+    @Serializable data class Data(val data: List<NcNotification> = emptyList())
+}
+
 class DeckApiException(val code: Int, message: String) : Exception(message)
 
 /** Dünner Client für die Deck-REST-API v1.1 (/index.php/apps/deck/api/v1.1) und die OCS-Kommentare. */
@@ -114,6 +127,13 @@ class DeckApi(
 
     suspend fun comments(cardId: Long): List<CommentDto> =
         runCatching { json.decodeFromString<OcsComments>(call("GET", "$ocs/cards/$cardId/comments")).ocs.data }.getOrDefault(emptyList())
+
+    /** Server antwortet mit 204 und leerem Body, wenn nichts vorliegt. */
+    suspend fun notifications(): List<NcNotification> {
+        val body = call("GET", "${credentials.server}/ocs/v2.php/apps/notifications/api/v2/notifications")
+        if (body.isBlank()) return emptyList()
+        return json.decodeFromString<OcsNotifications>(body).ocs.data
+    }
 
     suspend fun addComment(cardId: Long, message: String) {
         call("POST", "$ocs/cards/$cardId/comments", buildJsonObject { put("message", message) })
