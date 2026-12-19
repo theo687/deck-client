@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -127,11 +129,11 @@ fun BoardScreen(
                 stacks.forEachIndexed { i, s ->
                     val on = i == pager.currentPage
                     Column(
-                        Modifier.weight(1f).height(44.dp).clickable { scope.launch { pager.animateScrollToPage(i) } },
+                        Modifier.weight(1f).heightIn(min = 44.dp).clickable { scope.launch { pager.animateScrollToPage(i) } },
                         verticalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
                         Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(4.dp).clip(RoundedCornerShape(9.dp)).background(if (on) MaterialTheme.colorScheme.primary else c.headInk.copy(alpha = 0.3f)))
-                        Text(s.title, color = c.headInk.copy(alpha = if (on) 1f else 0.6f), fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        Text(s.title, color = c.headInk.copy(alpha = if (on) 1f else 0.6f), fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 2, lineHeight = 14.sp, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -158,7 +160,7 @@ fun BoardScreen(
                         if (list.isEmpty()) {
                             StateBlock(R.drawable.ic_clip, "Hier ist es ruhig", "Tippe auf das Plus, um die erste Karte anzulegen.")
                         }
-                        LazyColumn(Modifier.fillMaxSize(), state = lists.getValue(stack.id), contentPadding = PaddingValues(bottom = 110.dp)) {
+                        LazyColumn(Modifier.fillMaxSize(), state = lists.getValue(stack.id), contentPadding = PaddingValues(bottom = 140.dp)) {
                             items(list, key = { it.id }) { card ->
                                 BoardCard(card, byCard[card.id].orEmpty(), today, Modifier.animateItem(), onOpen = { onOpenCard(card.id) })
                             }
@@ -170,7 +172,7 @@ fun BoardScreen(
 
         // Funktionsleiste rechts unten: Hauptknopf klappt Suchen, Neue Karte und Nach oben auf.
         if (stacks.isNotEmpty()) {
-            Column(Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 24.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 14.dp, bottom = 24.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 AnimatedVisibility(railOpen) {
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         RailItem("Suchen", R.drawable.ic_search) { searching = !searching; if (!searching) query = ""; railOpen = false }
