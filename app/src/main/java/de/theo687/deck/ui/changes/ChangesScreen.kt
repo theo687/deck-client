@@ -30,6 +30,7 @@ import de.theo687.deck.ui.common.DeckIcon
 import de.theo687.deck.ui.common.GroupLabel
 import de.theo687.deck.ui.common.HeaderScaffold
 import de.theo687.deck.ui.common.IconBtn
+import de.theo687.deck.ui.common.RefreshBox
 import de.theo687.deck.ui.common.StateBlock
 import de.theo687.deck.ui.theme.DeckTheme
 import java.time.Instant
@@ -58,7 +59,7 @@ private fun whenText(createdAt: Long, now: Long): String {
 }
 
 @Composable
-fun ChangesScreen(events: List<ChangeEventEntity>, onOpenCard: (Long) -> Unit, onReadAll: () -> Unit) {
+fun ChangesScreen(events: List<ChangeEventEntity>, refreshing: Boolean, onRefresh: () -> Unit, onOpenCard: (Long) -> Unit, onReadAll: () -> Unit) {
     val c = DeckTheme.colors
     val today = LocalDate.now()
     val now = System.currentTimeMillis()
@@ -69,7 +70,7 @@ fun ChangesScreen(events: List<ChangeEventEntity>, onOpenCard: (Long) -> Unit, o
         if (events.isEmpty()) {
             StateBlock(R.drawable.ic_bell, "Alles im Blick", "Sobald jemand eine Karte ändert oder dir etwas zuweist, steht es hier.")
         } else {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 0.dp, bottom = 24.dp)) {
+            RefreshBox(refreshing, onRefresh) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 0.dp, bottom = 24.dp)) {
                 var last = ""
                 events.forEach { e ->
                     val g = groupOf(e.createdAt, today)
@@ -79,7 +80,7 @@ fun ChangesScreen(events: List<ChangeEventEntity>, onOpenCard: (Long) -> Unit, o
                     }
                     item(key = e.id) { EventRow(e, now, onOpenCard) }
                 }
-            }
+            } }
         }
     }
 }

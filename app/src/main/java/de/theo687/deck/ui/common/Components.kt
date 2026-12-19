@@ -27,7 +27,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -208,5 +212,25 @@ fun LabelPill(text: String) {
     Text(
         text, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = DeckTheme.colors.ink2,
         modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(DeckTheme.colors.sunk).padding(horizontal = 10.dp, vertical = 3.dp),
+    )
+}
+
+
+/** Wisch nach unten zum Aktualisieren; Indikator im Akzent des Themes. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RefreshBox(refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    val c = DeckTheme.colors
+    val state = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = refreshing, onRefresh = onRefresh, modifier = modifier, state = state,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = state, isRefreshing = refreshing,
+                modifier = Modifier.align(Alignment.TopCenter),
+                containerColor = c.surface, color = c.accent,
+            )
+        },
+        content = content,
     )
 }
