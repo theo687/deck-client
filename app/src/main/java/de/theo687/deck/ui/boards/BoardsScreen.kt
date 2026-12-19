@@ -29,7 +29,7 @@ private fun boardColor(hex: String?, fallback: Color): Color =
     runCatching { Color(android.graphics.Color.parseColor("#" + hex!!.trimStart('#'))) }.getOrDefault(fallback)
 
 @Composable
-fun BoardsScreen(boards: List<BoardEntity>, onLogout: () -> Unit) {
+fun BoardsScreen(boards: List<BoardEntity>, onOpen: (BoardEntity) -> Unit, onLogout: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Boards", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
@@ -42,7 +42,7 @@ fun BoardsScreen(boards: List<BoardEntity>, onLogout: () -> Unit) {
             items(boards, key = { it.id }) { b ->
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(MaterialTheme.shapes.medium)
-                        .background(MaterialTheme.colorScheme.surface).clickable { }.padding(18.dp),
+                        .background(MaterialTheme.colorScheme.surface).clickable { onOpen(b) }.padding(18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.size(12.dp).clip(CircleShape).background(boardColor(b.color, MaterialTheme.colorScheme.primary)))

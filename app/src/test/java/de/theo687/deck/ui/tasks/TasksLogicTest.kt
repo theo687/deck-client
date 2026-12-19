@@ -9,7 +9,7 @@ import org.junit.Test
 class TasksLogicTest {
     private val today = 20_000L
     private fun row(id: Long, due: Long?, stack: String = "Zu erledigen") =
-        TaskRow(id, "Karte $id", due, 1, "Haushalt", stack)
+        TaskRow(id, "Karte $id", due, 1, "Haushalt", stack, done = false)
 
     private val rows = listOf(
         row(1, today - 3), row(2, today), row(3, today + 6), row(4, today + 7),
@@ -29,6 +29,12 @@ class TasksLogicTest {
         assertEquals(listOf(4L), g[TaskGroup.Later]!!.map { it.cardId })
         assertEquals(listOf(5L), g[TaskGroup.NoDate]!!.map { it.cardId })
         assertEquals(listOf(6L), g[TaskGroup.Done]!!.map { it.cardId })
+    }
+
+    @Test fun doneFlagAloneMovesCardToDoneGroup() {
+        val r = listOf(TaskRow(1, "x", today - 5, 1, "B", "Zu erledigt", done = true))
+        val g = buildTasks(r, listOf(CardAssigneeEntity(1, "theo", "Theo")), setOf("theo"), today)
+        assertEquals(setOf(TaskGroup.Done), g.keys)
     }
 
     @Test fun personFilterHidesOthersAndCanBeExtended() {
