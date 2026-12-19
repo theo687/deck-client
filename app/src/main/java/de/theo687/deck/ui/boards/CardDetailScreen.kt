@@ -45,11 +45,13 @@ import de.theo687.deck.R
 import de.theo687.deck.data.local.CardAssigneeEntity
 import de.theo687.deck.data.local.CardEntity
 import de.theo687.deck.data.local.StackEntity
+import de.theo687.deck.data.remote.AttachmentDto
 import de.theo687.deck.data.remote.BoardDetailDto
 import de.theo687.deck.data.remote.CommentDto
 import de.theo687.deck.data.remote.LabelDto
 import de.theo687.deck.data.remote.UserDto
 import de.theo687.deck.ui.common.Avatar
+import de.theo687.deck.ui.common.DeckIcon
 import de.theo687.deck.ui.common.IconBtn
 import de.theo687.deck.ui.common.LabelPill
 import de.theo687.deck.ui.common.PrimaryButton
@@ -72,6 +74,8 @@ fun CardDetailContent(
     people: List<CardAssigneeEntity>,
     comments: List<CommentDto>,
     boardDetail: BoardDetailDto?,
+    attachments: List<AttachmentDto>,
+    onOpenAttachment: (AttachmentDto) -> Unit,
     onToggleLabel: (LabelDto, Boolean) -> Unit,
     onToggleAssignee: (UserDto, Boolean) -> Unit,
     onClose: () -> Unit,
@@ -208,6 +212,20 @@ fun CardDetailContent(
             Text("Beschreibung", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
             OutlinedTextField(description, { description = it }, placeholder = { Text("Beschreibung (Markdown)") }, minLines = 3, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
 
+            if (attachments.isNotEmpty()) {
+                Text("Anhänge", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
+                attachments.forEach { a ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable { onOpenAttachment(a) },
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        DeckIcon(R.drawable.ic_clip, tint = c.ink2)
+                        Text(a.data, modifier = Modifier.weight(1f), fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        a.extendedData?.filesize?.takeIf { it > 0 }?.let { Text(formatSize(it), color = c.ink2, fontSize = 13.sp) }
+                    }
+                }
+            }
+
             Text("Kommentare", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 20.dp))
             if (comments.isEmpty()) Text("Noch keine Kommentare.", color = c.ink2, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
             comments.forEach { m ->
@@ -268,3 +286,9 @@ private fun DetailRow(key: String, value: @Composable androidx.compose.foundatio
     }
 }
 
+
+private fun formatSize(bytes: Long): String = when {
+    bytes >= 1_048_576 -> "%.1f MB".format(bytes / 1_048_576.0)
+    bytes >= 1024 -> "${bytes / 1024} KB"
+    else -> "$bytes B"
+}

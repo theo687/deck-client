@@ -33,6 +33,16 @@ import okhttp3.Credentials as BasicAuth
 
 @Serializable data class LabelDto(val id: Long = 0, val title: String = "", val color: String? = null)
 
+@Serializable data class AttachmentExtraDto(val filesize: Long = 0, val mimetype: String? = null)
+
+/** Anhang einer Karte; [data] ist bei Dateianhängen der Dateiname. */
+@Serializable data class AttachmentDto(
+    val id: Long,
+    val type: String = "",
+    val data: String = "",
+    val extendedData: AttachmentExtraDto? = null,
+)
+
 /** Board mit Labels und Mitgliedern (für die Auswahl im Kartendetail). */
 @Serializable data class BoardDetailDto(
     val id: Long,
@@ -119,6 +129,22 @@ class DeckApi(
 
     suspend fun setAssignee(boardId: Long, stackId: Long, cardId: Long, uid: String, on: Boolean) {
         call("PUT", "$base/boards/$boardId/stacks/$stackId/cards/$cardId/${if (on) "assignUser" else "unassignUser"}", buildJsonObject { put("userId", uid) })
+    }
+
+    suspend fun attachments(boardId: Long, stackId: Long, cardId: Long): List<AttachmentDto> =
+        json.decodeFromString(call("GET", "$base/boards/$boardId/stacks/$stackId/cards/$cardId/attachments"))
+
+    /** Lädt einen Anhang nach [target] (mit Anmeldung, nicht im Speicher gepuffert). */
+    suspend fun downloadAttachment(boardId: Long, stackId: Long, cardId: Long, attachmentId: Long, target: java.io.File) = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url("$base/boards/$boardId/stacks/$stackId/cards/$cardId/attachments/$attachmentId")
+            .header("Authorization", BasicAuth.basic(credentials.loginName, credentials.appPassword))
+            .header("OCS-APIRequest", "true")
+            .build()
+        client.newCall(request).execute().use { resp ->
+            if (!resp.isSuccessful) throw DeckApiException(resp.code, "Deck-API antwortet mit ${resp.code}")
+            resp.body!!.byteStream().use { input -> target.outputStream().use { input.copyTo(it) } }
+        }
     }
 
     suspend fun stacks(boardId: Long): List<StackDto> = json.decodeFromString(call("GET", "$base/boards/$boardId/stacks"))
