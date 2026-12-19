@@ -77,7 +77,7 @@ private fun MainShell(vm: MainViewModel, me: String) {
     val tasks by vm.tasks.collectAsStateWithLifecycle()
     val pending by vm.pendingCount.collectAsStateWithLifecycle()
     val comments by vm.comments.collectAsStateWithLifecycle()
-    val events by vm.events.collectAsStateWithLifecycle()
+    val changeEvents by vm.changeEvents.collectAsStateWithLifecycle()
     val unread by vm.unreadEvents.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -147,7 +147,7 @@ private fun MainShell(vm: MainViewModel, me: String) {
                     )
                 }
                 tab == Tab.Boards -> BoardsScreen(boards, onOpen = { openBoardId = it.id; openBoardTitle = it.title }, onLogout = vm::logout)
-                tab == Tab.Changes -> ChangesScreen(events, onOpenCard = { openCardId = it }, onSeen = vm::markEventsRead)
+                tab == Tab.Changes -> ChangesScreen(changeEvents, onOpenCard = { openCardId = it }, onSeen = vm::markEventsRead)
                 tab == Tab.Settings -> SettingsScreen(settings, account = me, onChange = vm::updateSettings, onLogout = vm::logout)
                 else -> TasksScreen(tasks, me, onToggle = { vm.togglePerson(it, me) }, onTick = { vm.toggleDone(it) }, onOpen = { openCardId = it })
             }

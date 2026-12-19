@@ -98,7 +98,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .flatMapLatest { it?.pendingCount ?: flowOf(0) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
-    val events: StateFlow<List<ChangeEventEntity>> = repository
+    val changeEvents: StateFlow<List<ChangeEventEntity>> = repository
         .flatMapLatest { it?.events ?: flowOf(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
