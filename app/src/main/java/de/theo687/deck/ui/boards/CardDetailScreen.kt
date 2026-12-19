@@ -156,8 +156,8 @@ fun CardDetailContent(
                     )
                     IconBtn(R.drawable.ic_close, "Punkt entfernen", c.ink2, onClick = {
                         description = removeChecklistLine(description, it0.lineIndex)
+                        onSave(title.ifBlank { card.title }, description, due)
                     })
-                    }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
