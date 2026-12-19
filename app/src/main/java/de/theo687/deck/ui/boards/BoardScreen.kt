@@ -256,6 +256,12 @@ private fun BoardCard(card: CardEntity, people: List<CardAssigneeEntity>, today:
                         Text("${card.commentsCount}", color = c.ink2, fontSize = 13.sp)
                     }
                 }
+                checklistProgress(card.description)?.let { pr ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        DeckIcon(R.drawable.ic_check_circle, tint = if (pr.done == pr.total) MaterialTheme.colorScheme.primary else c.ink2, size = 16.dp)
+                        Text("${pr.done}/${pr.total}", color = c.ink2, fontSize = 13.sp)
+                    }
+                }
                 card.labels.split('\u001f').filter { it.isNotBlank() }.take(2).forEach { LabelPill(it) }
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
                     people.take(3).forEachIndexed { i, p -> Avatar(initials(p.displayName), small = true, modifier = Modifier.offset(x = (-6 * i).dp)) }
