@@ -1,6 +1,7 @@
 name: Release
 
-# Startet bei einem Tag wie v0.2.0. Signiert, wenn die vier Secrets gesetzt sind, sonst unsigniert.
+# Startet bei einem Tag wie v0.2.0 (Release) oder v0.2.0-beta.1 (Pre-release, jedes Tag mit Bindestrich).
+# Ohne Signatur-Secrets bricht der Lauf ab, weil eine unsignierte APK nicht installierbar ist.
 on:
   push:
     tags: ["v*"]
@@ -27,7 +28,8 @@ jobs:
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/deck.jks"
             echo "DECK_KEYSTORE_FILE=$RUNNER_TEMP/deck.jks" >> "$GITHUB_ENV"
           else
-            echo "Kein Keystore-Secret gesetzt, baue unsigniert."
+            echo "::error::Secret DECK_KEYSTORE_BASE64 fehlt. Anleitung: docs/RELEASE.md"
+            exit 1
           fi
       - name: Release-APK bauen
         env:
@@ -38,4 +40,9 @@ jobs:
       - name: GitHub-Release anlegen
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" app/build/outputs/apk/release/*.apk --title "$GITHUB_REF_NAME" --generate-notes
+        run: |
+          APK="app/build/outputs/apk/release/deck-$GITHUB_REF_NAME.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
+          FLAGS=""
+          case "$GITHUB_REF_NAME" in *-*) FLAGS="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" "$APK" --title "$GITHUB_REF_NAME" --generate-notes $FLAGS
