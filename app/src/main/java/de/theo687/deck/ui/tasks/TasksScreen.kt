@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,9 +20,16 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +48,7 @@ import de.theo687.deck.ui.common.DeckCard
 import de.theo687.deck.ui.common.DeckIcon
 import de.theo687.deck.ui.common.GroupLabel
 import de.theo687.deck.ui.common.HeaderMeta
+import de.theo687.deck.ui.common.HeaderPill
 import de.theo687.deck.ui.common.HeaderScaffold
 import de.theo687.deck.ui.common.Skeletons
 import de.theo687.deck.ui.common.StateBlock
@@ -71,13 +80,30 @@ fun TasksScreen(
         header = {
             HeaderMeta(R.drawable.ic_check_circle, "Offen: ${open.size} · aus ${open.map { it.boardTitle }.distinct().size} Boards")
             HeaderMeta(R.drawable.ic_calendar, "Überfällig: $late")
-            Text(
-                "Aufgaben anzeigen von · nur Boards mit deinem Zugriff",
-                color = c.headInk.copy(alpha = 0.7f), fontSize = 12.5.sp,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 6.dp),
-            )
-            LazyRow(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(ui.people, key = { it.uid }) { p -> PersonChip(p, me, p.uid in ui.selected) { onToggle(p.uid) } }
+            var menu by rememberSaveable { mutableStateOf(false) }
+            val names = ui.people.filter { it.uid in ui.selected }.map { if (it.uid == me) "Ich" else it.name }
+            Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp)) {
+                HeaderPill(
+                    when {
+                        names.isEmpty() -> "Filter"
+                        names.size == 1 -> "Filter · ${names[0]}"
+                        else -> "Filter · ${names.size} Personen"
+                    },
+                    onClick = { menu = true }, selected = names.size > 1 || (names.size == 1 && names[0] != "Ich"),
+                )
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    Text("Aufgaben anzeigen von", color = c.ink2, fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                    ui.people.forEach { p ->
+                        val on = p.uid in ui.selected
+                        DropdownMenuItem(
+                            text = { Text(if (p.uid == me) "Ich" else p.name, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal) },
+                            leadingIcon = { Checkbox(checked = on, onCheckedChange = null) },
+                            onClick = { onToggle(p.uid) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        )
+                    }
+                    Text("Nur Boards mit deinem Zugriff", color = c.ink2, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                }
             }
         },
     ) {
@@ -99,28 +125,6 @@ fun TasksScreen(
                 }
             }
         }
-    }
-}
-
-/** Personen-Filter: Umriss-Pille mit Initialen, gewählt = gefüllt. */
-@Composable
-private fun PersonChip(p: Person, me: String, selected: Boolean, onClick: () -> Unit) {
-    val c = DeckTheme.colors
-    Row(
-        Modifier.height(44.dp).clip(RoundedCornerShape(99.dp))
-            .background(if (selected) c.headInk else androidx.compose.ui.graphics.Color.Transparent)
-            .border(BorderStroke(1.5.dp, if (selected) c.headInk else c.headInk.copy(alpha = 0.4f)), RoundedCornerShape(99.dp))
-            .clickable(onClick = onClick).semantics { role = Role.Checkbox }.padding(start = 6.dp, end = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Avatar(
-            initials(p.name),
-            modifier = Modifier.size(30.dp),
-            container = if (selected) MaterialTheme.colorScheme.primary else c.headInk.copy(alpha = 0.14f),
-            content = if (selected) c.accentInk else c.headInk,
-        )
-        Text(if (p.uid == me) "Ich" else p.name, color = if (selected) c.head else c.headInk, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
