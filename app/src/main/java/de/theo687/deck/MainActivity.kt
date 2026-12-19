@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,6 +63,7 @@ import de.theo687.deck.ui.boards.CardDetailContent
 import de.theo687.deck.ui.changes.ChangesScreen
 import de.theo687.deck.ui.common.DeckIcon
 import de.theo687.deck.ui.login.LoginScreen
+import de.theo687.deck.ui.settings.NotificationPermissionPrompt
 import de.theo687.deck.ui.settings.SettingsScreen
 import de.theo687.deck.ui.tasks.TasksScreen
 import de.theo687.deck.ui.theme.DeckTheme
@@ -119,6 +121,13 @@ private fun MainShell(vm: MainViewModel, me: String, darkNow: Boolean) {
     val refreshError by vm.refreshError.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val c = DeckTheme.colors
+
+    val deckApp = LocalContext.current.applicationContext as DeckApp
+    NotificationPermissionPrompt(
+        alreadyAsked = deckApp.meta.getBoolean("notif_permission_asked", false),
+        onAsked = { deckApp.meta.edit().putBoolean("notif_permission_asked", true).apply() },
+        onResult = { granted -> vm.updateSettings { it.copy(notificationsEnabled = granted) } },
+    )
 
     LaunchedEffect(Unit) {
         vm.events.collect { e ->
