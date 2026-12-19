@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Deck</string>
+    <string name="m0_title">Deck</string>
+    <string name="m0_subtitle">Projektgerüst steht. Hier entsteht deine Nextcloud-Deck-App.</string>
+    <string name="m0_button">Los geht\'s</string>
+</resources>
