@@ -1,11 +1,13 @@
 package de.theo687.deck.widget
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.LocalContext
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -57,7 +59,7 @@ private fun color(c: Color) = ColorProvider(c)
 private fun WidgetContent(items: List<TaskItem>, signedIn: Boolean) {
     Column(
         GlanceModifier.fillMaxSize().background(color(GraphiteDark.Surface)).padding(14.dp)
-            .clickable(actionStartActivity<MainActivity>()),
+            .clickable(actionStartActivity(Intent(LocalContext.current, MainActivity::class.java))),
     ) {
         Text("Meine Aufgaben", style = TextStyle(color = color(GraphiteDark.Accent), fontSize = 15.sp, fontWeight = FontWeight.Bold))
         when {
