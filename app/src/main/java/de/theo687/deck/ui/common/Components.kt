@@ -220,7 +220,6 @@ fun LabelPill(text: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RefreshBox(refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    val c = DeckTheme.colors
     val state = rememberPullToRefreshState()
     PullToRefreshBox(
         isRefreshing = refreshing, onRefresh = onRefresh, modifier = modifier, state = state,
@@ -228,7 +227,7 @@ fun RefreshBox(refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = 
             PullToRefreshDefaults.Indicator(
                 state = state, isRefreshing = refreshing,
                 modifier = Modifier.align(Alignment.TopCenter),
-                containerColor = c.surface, color = c.accent,
+                containerColor = MaterialTheme.colorScheme.surface, color = MaterialTheme.colorScheme.primary,
             )
         },
         content = content,
