@@ -4,6 +4,11 @@ import android.content.SharedPreferences
 import de.theo687.deck.data.local.BoardEntity
 import de.theo687.deck.data.local.CardAssigneeEntity
 import de.theo687.deck.data.local.CardEntity
+import de.theo687.deck.data.local.ChangeEventEntity
+import de.theo687.deck.data.sync.Kind
+import de.theo687.deck.data.sync.NewEvent
+import de.theo687.deck.data.sync.Snapshot
+import de.theo687.deck.data.sync.diffSnapshots
 import de.theo687.deck.data.local.DeckDao
 import de.theo687.deck.data.local.PendingOp
 import de.theo687.deck.data.local.PrevStackEntity
@@ -31,11 +36,16 @@ class DeckRepository(
     private val api: DeckApi,
     private val dao: DeckDao,
     private val meta: SharedPreferences,
+    private val me: String,
 ) {
     val boards = dao.observeBoards()
     val taskRows = dao.observeTaskRows()
     val assignees = dao.observeAssignees()
     val pendingCount = dao.observePendingCount()
+    val events = dao.observeEvents()
+    val unreadEvents = dao.observeUnreadEvents()
+
+    suspend fun markEventsRead() = dao.markEventsRead()
 
     fun stacks(boardId: Long) = dao.observeStacks(boardId)
     fun boardCards(boardId: Long) = dao.observeBoardCards(boardId)
@@ -44,7 +54,7 @@ class DeckRepository(
     private val supportsDoneField get() = meta.getBoolean(KEY_DONE_FIELD, false)
 
     /** Sendet zuerst die Warteschlange, lädt dann Boards samt Stapeln und Karten und ersetzt den lokalen Stand. */
-    suspend fun refresh() {
+    suspend fun refresh(): List<NewEvent> {
         flushQueue()
         val boards = api.boards().filter { !it.archived && it.deletedAt == 0L }
         val boardEntities = boards.map { BoardEntity(it.id, it.title, it.color) }
@@ -68,7 +78,35 @@ class DeckRepository(
             }
         }
         if (doneField) meta.edit().putBoolean(KEY_DONE_FIELD, true).apply()
+        val firstSync = dao.allBoards().isEmpty()
+        val events = if (firstSync) emptyList() else diffSnapshots(
+            Snapshot(dao.allBoards(), dao.allStacks(), dao.allCards(), dao.allAssignees()),
+            Snapshot(boardEntities, stackEntities, cardEntities, assigneeEntities),
+            me,
+        )
         dao.replaceAll(boardEntities, stackEntities, cardEntities, assigneeEntities)
+        saveEvents(events)
+        return events
+    }
+
+    /** Holt die Deck-Meldungen der Nextcloud (Zuweisung, Erwähnung, Fälligkeit). Beim ersten Mal nur Merkpunkt setzen. */
+    suspend fun syncNotifications(): List<NewEvent> {
+        val deck = api.notifications().filter { it.app == "deck" }
+        val last = meta.getLong(KEY_NC_LAST, -1L)
+        val maxId = deck.maxOfOrNull { it.id } ?: return emptyList()
+        meta.edit().putLong(KEY_NC_LAST, maxOf(maxId, last)).apply()
+        if (last < 0) return emptyList()
+        val fresh = deck.filter { it.id > last }.sortedBy { it.id }
+            .map { NewEvent(null, "Nextcloud", Kind.NEXTCLOUD, it.subject.ifBlank { it.message }) }
+        saveEvents(fresh)
+        return fresh
+    }
+
+    private suspend fun saveEvents(events: List<NewEvent>) {
+        if (events.isEmpty()) return
+        val now = System.currentTimeMillis()
+        dao.insertEvents(events.map { ChangeEventEntity(cardId = it.cardId, boardTitle = it.boardTitle, kind = it.kind, text = it.text, createdAt = now) })
+        dao.trimEvents()
     }
 
     /** Abhaken: nach „Erledigt“ verschieben; Wieder öffnen: zurück in den vorherigen Stapel. Status und Spalte bleiben synchron. */
@@ -166,6 +204,7 @@ class DeckRepository(
         const val KIND_MOVE = "MOVE"
         const val KIND_UPDATE = "UPDATE"
         private const val KEY_DONE_FIELD = "server_has_done_field"
+        private const val KEY_NC_LAST = "nc_last_notification_id"
 
         /** „2026-12-24T00:00:00+00:00“ → Epoch-Tag in lokaler Zeitzone; ungültig/leer → null. */
         fun parseDueDay(raw: String?, zone: ZoneId = ZoneId.systemDefault()): Long? {

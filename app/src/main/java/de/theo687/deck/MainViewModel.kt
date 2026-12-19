@@ -15,7 +15,9 @@ import de.theo687.deck.data.auth.Credentials
 import de.theo687.deck.data.auth.LoginFailedException
 import de.theo687.deck.data.auth.LoginFlowV2
 import de.theo687.deck.data.local.BoardEntity
-import de.theo687.deck.data.remote.DeckApi
+import de.theo687.deck.data.local.ChangeEventEntity
+import de.theo687.deck.data.sync.SettingsState
+import de.theo687.deck.data.sync.SyncScheduler
 import de.theo687.deck.ui.tasks.Person
 import de.theo687.deck.ui.tasks.TaskGroup
 import de.theo687.deck.ui.tasks.TaskItem
@@ -64,7 +66,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val refreshError = MutableStateFlow<String?>(null)
 
     private val repository: StateFlow<DeckRepository?> = session
-        .map { c -> c?.let { DeckRepository(DeckApi(it), deckApp.database.dao(), deckApp.meta) } }
+        .map { c -> c?.let { deckApp.repository(it) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** null = Standard: nur „Ich“. */
@@ -95,6 +97,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val pendingCount: StateFlow<Int> = repository
         .flatMapLatest { it?.pendingCount ?: flowOf(0) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    val changeEvents: StateFlow<List<ChangeEventEntity>> = repository
+        .flatMapLatest { it?.events ?: flowOf(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val unreadEvents: StateFlow<Int> = repository
+        .flatMapLatest { it?.unreadEvents ?: flowOf(0) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    fun markEventsRead() {
+        val repo = repository.value ?: return
+        viewModelScope.launch { repo.markEventsRead() }
+    }
+
+    val settings = MutableStateFlow(deckApp.settings.load())
+
+    fun updateSettings(change: (SettingsState) -> SettingsState) {
+        val next = change(settings.value)
+        settings.value = next
+        deckApp.settings.save(next)
+        SyncScheduler.apply(deckApp, next, loggedIn = session.value != null)
+    }
 
     val comments = MutableStateFlow<List<CommentDto>>(emptyList())
 
@@ -181,6 +205,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val creds = loginFlow.awaitCredentials(s)
                 deckApp.credentialStore.save(creds)
                 session.value = creds
+                SyncScheduler.apply(deckApp, settings.value, loggedIn = true)
                 loginUi.value = LoginUi.Idle
                 refresh()
             } catch (e: LoginFailedException) {
@@ -218,6 +243,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun logout() {
         viewModelScope.launch {
             deckApp.credentialStore.clear()
+            deckApp.meta.edit().clear().apply()
+            SyncScheduler.apply(deckApp, settings.value, loggedIn = false)
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { deckApp.database.clearAllTables() }
             selection.value = null
             session.value = null

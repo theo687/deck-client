@@ -74,6 +74,18 @@ abstract class DeckDao {
     @Query("DELETE FROM pending_ops WHERE id = :id") abstract suspend fun deleteOp(id: Long)
     @Query("SELECT COUNT(*) FROM pending_ops") abstract fun observePendingCount(): Flow<Int>
 
+    @Query("SELECT * FROM boards") abstract suspend fun allBoards(): List<BoardEntity>
+    @Query("SELECT * FROM stacks") abstract suspend fun allStacks(): List<StackEntity>
+    @Query("SELECT * FROM cards") abstract suspend fun allCards(): List<CardEntity>
+    @Query("SELECT * FROM card_assignees") abstract suspend fun allAssignees(): List<CardAssigneeEntity>
+
+    @Insert abstract suspend fun insertEvents(items: List<ChangeEventEntity>)
+    @Query("SELECT * FROM change_events ORDER BY createdAt DESC, id DESC LIMIT 200") abstract fun observeEvents(): Flow<List<ChangeEventEntity>>
+    @Query("SELECT COUNT(*) FROM change_events WHERE isRead = 0") abstract fun observeUnreadEvents(): Flow<Int>
+    @Query("UPDATE change_events SET isRead = 1 WHERE isRead = 0") abstract suspend fun markEventsRead()
+    @Query("DELETE FROM change_events WHERE id NOT IN (SELECT id FROM change_events ORDER BY createdAt DESC, id DESC LIMIT 200)") abstract suspend fun trimEvents()
+    @Query("DELETE FROM change_events") abstract suspend fun clearEvents()
+
     /** Ersetzt den Server-Bestand atomar; die Offline-Warteschlange bleibt unberührt. */
     @Transaction
     open suspend fun replaceAll(
@@ -90,9 +102,9 @@ abstract class DeckDao {
 @Database(
     entities = [
         BoardEntity::class, StackEntity::class, CardEntity::class, CardAssigneeEntity::class,
-        PrevStackEntity::class, PendingOp::class,
+        PrevStackEntity::class, PendingOp::class, ChangeEventEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class DeckDatabase : RoomDatabase() {

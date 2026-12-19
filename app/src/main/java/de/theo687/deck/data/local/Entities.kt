@@ -46,3 +46,15 @@ data class PendingOp(
     val position: Int,
     val setDone: Boolean?,
 )
+
+/** Erkannte Änderungen (Diff gegen den letzten Stand) und Deck-Benachrichtigungen des Servers. */
+@Entity(tableName = "change_events")
+data class ChangeEventEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val cardId: Long?,
+    val boardTitle: String,
+    val kind: String,
+    val text: String,
+    val createdAt: Long,
+    val isRead: Boolean = false,
+)
