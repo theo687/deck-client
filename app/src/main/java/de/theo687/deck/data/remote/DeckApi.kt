@@ -31,6 +31,8 @@ import okhttp3.Credentials as BasicAuth
 
 @Serializable data class AssignmentDto(val participant: UserDto)
 
+@Serializable data class LabelDto(val title: String = "", val color: String? = null)
+
 @Serializable data class CardDto(
     val id: Long,
     val title: String,
@@ -40,6 +42,8 @@ import okhttp3.Credentials as BasicAuth
     /** Fehlt bei älteren Deck-Versionen komplett; null-Wert heißt „nicht erledigt“. */
     val done: JsonElement? = null,
     val owner: JsonElement? = null,
+    val labels: List<LabelDto> = emptyList(),
+    val commentsCount: Int = 0,
     val assignedUsers: List<AssignmentDto> = emptyList(),
 ) {
     /** Neuere Deck-Versionen führen ein eigenes Erledigt-Feld, ältere nur die Spalte. */

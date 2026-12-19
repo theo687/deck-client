@@ -42,6 +42,7 @@ class DeckRepository(
     val taskRows = dao.observeTaskRows()
     val assignees = dao.observeAssignees()
     val pendingCount = dao.observePendingCount()
+    val boardStats = dao.observeBoardStats()
     val events = dao.observeEvents()
     val unreadEvents = dao.observeUnreadEvents()
 
@@ -70,6 +71,7 @@ class DeckRepository(
                     cardEntities += CardEntity(
                         card.id, board.id, stack.id, card.title, card.description.orEmpty(), card.ownerUid,
                         parseDueDay(card.duedate), card.order, card.isDone || isDoneStack(stack.title),
+                        card.labels.joinToString("\u001f") { it.title }, card.commentsCount,
                     )
                     card.assignedUsers.forEach {
                         assigneeEntities += CardAssigneeEntity(card.id, it.participant.uid, it.participant.displayname ?: it.participant.uid)

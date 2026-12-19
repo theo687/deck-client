@@ -116,11 +116,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val settings = MutableStateFlow(deckApp.settings.load())
 
     fun updateSettings(change: (SettingsState) -> SettingsState) {
-        val next = change(settings.value)
+        val old = settings.value
+        val next = change(old)
         settings.value = next
         deckApp.settings.save(next)
-        SyncScheduler.apply(deckApp, next, loggedIn = session.value != null)
+        // Nur neu planen, wenn sich der Abgleich selbst ändert (nicht bei Farben oder Darstellung).
+        if (next.syncEnabled != old.syncEnabled || next.intervalMinutes != old.intervalMinutes) {
+            SyncScheduler.apply(deckApp, next, loggedIn = session.value != null)
+        }
     }
+
+    val boardStats: StateFlow<List<de.theo687.deck.data.local.BoardStat>> = repository
+        .flatMapLatest { it?.boardStats ?: flowOf(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val assignees: StateFlow<List<de.theo687.deck.data.local.CardAssigneeEntity>> = repository
+        .flatMapLatest { it?.assignees ?: flowOf(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val comments = MutableStateFlow<List<CommentDto>>(emptyList())
 

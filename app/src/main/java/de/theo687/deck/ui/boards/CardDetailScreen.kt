@@ -1,15 +1,21 @@
 package de.theo687.deck.ui.boards
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
@@ -17,7 +23,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,28 +34,45 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import de.theo687.deck.R
+import de.theo687.deck.data.local.CardAssigneeEntity
 import de.theo687.deck.data.local.CardEntity
 import de.theo687.deck.data.local.StackEntity
 import de.theo687.deck.data.remote.CommentDto
-import de.theo687.deck.ui.common.BackHeader
+import de.theo687.deck.ui.common.Avatar
+import de.theo687.deck.ui.common.IconBtn
+import de.theo687.deck.ui.common.LabelPill
+import de.theo687.deck.ui.common.PrimaryButton
 import de.theo687.deck.ui.common.formatDay
+import de.theo687.deck.ui.common.initials
 import de.theo687.deck.ui.theme.DeckTheme
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 
+/**
+ * Kartendetail als Sheet (Inhalt des unteren Blatts): Serifen-Titel, Zeilen mit Trennlinie (Stapel, Fällig, Zuständig, Labels),
+ * Beschreibung, Kommentare und unten der große Button „Als erledigt markieren“ / „Wieder öffnen“.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CardDetailScreen(
+fun CardDetailContent(
     card: CardEntity,
     stacks: List<StackEntity>,
+    people: List<CardAssigneeEntity>,
     comments: List<CommentDto>,
-    onBack: () -> Unit,
+    onClose: () -> Unit,
     onSave: (title: String, description: String, dueEpochDay: Long?) -> Unit,
     onMove: (stackId: Long) -> Unit,
     onTick: () -> Unit,
     onComment: (String) -> Unit,
 ) {
+    val c = DeckTheme.colors
     var title by rememberSaveable(card.id) { mutableStateOf(card.title) }
     var description by rememberSaveable(card.id) { mutableStateOf(card.description) }
     var due by rememberSaveable(card.id) { mutableStateOf(card.dueEpochDay) }
@@ -58,40 +80,76 @@ fun CardDetailScreen(
     var menu by rememberSaveable { mutableStateOf(false) }
     var comment by rememberSaveable { mutableStateOf("") }
     val dirty = title != card.title || description != card.description || due != card.dueEpochDay
+    val today = LocalDate.now().toEpochDay()
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        BackHeader("Karte", onBack)
-        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = card.done, onCheckedChange = { onTick() })
-                Text(if (card.done) "Erledigt" else "Offen", style = MaterialTheme.typography.titleMedium)
-            }
-            OutlinedTextField(title, { title = it }, label = { Text("Titel") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(description, { description = it }, label = { Text("Beschreibung (Markdown)") }, minLines = 4, modifier = Modifier.fillMaxWidth())
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { pickDate = true }) { Text(due?.let { "Frist: ${formatDay(it)}" } ?: "Frist setzen") }
-                if (due != null) TextButton(onClick = { due = null }) { Text("Entfernen") }
-            }
-            val current = stacks.firstOrNull { it.id == card.stackId }
-            Column {
-                OutlinedButton(onClick = { menu = true }) { Text("Stapel: ${current?.title.orEmpty()}") }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    stacks.forEach { s -> DropdownMenuItem(text = { Text(s.title) }, onClick = { menu = false; onMove(s.id) }) }
+    Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(end = 12.dp), horizontalArrangement = Arrangement.End) {
+            IconBtn(R.drawable.ic_close, "Schließen", c.ink2, onClose)
+        }
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+            BasicTextField(
+                value = title, onValueChange = { title = it },
+                textStyle = MaterialTheme.typography.headlineSmall.copy(color = MaterialTheme.colorScheme.onBackground),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 14.dp),
+            )
+
+            DetailRow("Stapel") {
+                Text(stacks.firstOrNull { it.id == card.stackId }?.title.orEmpty(), fontSize = 15.sp)
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    Text(
+                        "Verschieben", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.ink2,
+                        modifier = Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(99.dp)).background(c.sunk).clickable { menu = true }.padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        stacks.forEach { s -> DropdownMenuItem(text = { Text(s.title) }, onClick = { menu = false; onMove(s.id) }) }
+                    }
                 }
             }
-            Button(enabled = dirty && title.isNotBlank(), onClick = { onSave(title, description, due) }, modifier = Modifier.fillMaxWidth()) { Text("Speichern") }
+            DetailRow("Fällig") {
+                val d = due
+                val late = d != null && d < today && !card.done
+                val soon = d != null && d - today in 0..1 && !card.done
+                Text(
+                    d?.let { if (late) "Überfällig · ${formatDay(it)}" else formatDay(it, today) } ?: "Kein Datum",
+                    color = if (late) c.err else if (soon) c.warn else MaterialTheme.colorScheme.onBackground, fontSize = 15.sp,
+                    modifier = Modifier.heightIn(min = 44.dp).clickable { pickDate = true }.padding(vertical = 12.dp),
+                )
+                if (d != null) Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { TextButton(onClick = { due = null }) { Text("Entfernen") } }
+            }
+            DetailRow("Zuständig") {
+                if (people.isEmpty()) Text("Niemand", color = c.ink2, fontSize = 15.sp)
+                else Row(Modifier.padding(start = 6.dp)) { people.forEachIndexed { i, p -> Avatar(initials(p.displayName), small = true, modifier = Modifier.offset(x = (-6 * i).dp)) } }
+            }
+            DetailRow("Labels") {
+                val labels = card.labels.split('\u001f').filter { it.isNotBlank() }
+                if (labels.isEmpty()) Text("Keine", color = c.ink2, fontSize = 15.sp)
+                else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { labels.forEach { LabelPill(it) } }
+            }
 
-            HorizontalDivider()
-            Text("Kommentare", style = MaterialTheme.typography.titleLarge)
-            if (comments.isEmpty()) Text("Noch keine Kommentare.", color = DeckTheme.colors.ink2)
-            comments.forEach { c ->
-                Column {
-                    Text(c.actorDisplayName ?: c.actorId.orEmpty(), style = MaterialTheme.typography.labelLarge)
-                    Text(c.message, style = MaterialTheme.typography.bodyMedium)
+            HorizontalDivider(color = c.line)
+            Text("Beschreibung", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+            OutlinedTextField(description, { description = it }, placeholder = { Text("Beschreibung (Markdown)") }, minLines = 3, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
+
+            Text("Kommentare", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 20.dp))
+            if (comments.isEmpty()) Text("Noch keine Kommentare.", color = c.ink2, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+            comments.forEach { m ->
+                Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Text(m.actorDisplayName ?: m.actorId.orEmpty(), color = c.ink2, fontSize = 12.5.sp, modifier = Modifier.padding(bottom = 2.dp))
+                    Text(m.message, fontSize = 14.5.sp, lineHeight = 21.sp)
                 }
             }
-            OutlinedTextField(comment, { comment = it }, label = { Text("Kommentar schreiben") }, modifier = Modifier.fillMaxWidth())
-            Button(enabled = comment.isNotBlank(), onClick = { onComment(comment); comment = "" }, modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) { Text("Senden") }
+            Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(comment, { comment = it }, placeholder = { Text("Kommentar schreiben …") }, shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f))
+                TextButton(enabled = comment.isNotBlank(), onClick = { onComment(comment); comment = "" }) { Text("Senden") }
+            }
+            if (dirty && title.isNotBlank()) {
+                PrimaryButton("Änderungen speichern", onClick = { onSave(title, description, due) }, modifier = Modifier.padding(top = 16.dp))
+            }
+            PrimaryButton(
+                if (card.done) "Wieder öffnen" else "Als erledigt markieren",
+                onClick = onTick, modifier = Modifier.padding(top = 16.dp, bottom = 24.dp),
+            )
         }
     }
 
@@ -109,3 +167,14 @@ fun CardDetailScreen(
         ) { DatePicker(state) }
     }
 }
+
+/** Zeile mit Trennlinie oben, fester Schlüsselspalte (92 dp) und Wert – wie `.row` im Entwurf. */
+@Composable
+private fun DetailRow(key: String, value: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    HorizontalDivider(color = DeckTheme.colors.line)
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(key, color = DeckTheme.colors.ink2, fontSize = 15.sp, modifier = Modifier.width(92.dp))
+        value()
+    }
+}
+

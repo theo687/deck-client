@@ -16,18 +16,25 @@ data class TaskRow(
     val dueEpochDay: Long?,
     val boardId: Long,
     val boardTitle: String,
+    val boardColor: String?,
     val stackTitle: String,
     val done: Boolean,
 )
 
+/** Offene (nicht erledigte) Karten je Board für die Boards-Liste. */
+data class BoardStat(val boardId: Long, val open: Int)
+
 @Dao
 abstract class DeckDao {
+    @Query("SELECT boardId AS boardId, COUNT(*) AS open FROM cards WHERE done = 0 GROUP BY boardId")
+    abstract fun observeBoardStats(): Flow<List<BoardStat>>
+
     @Query("SELECT * FROM boards ORDER BY title COLLATE NOCASE")
     abstract fun observeBoards(): Flow<List<BoardEntity>>
 
     @Query(
         """SELECT c.id AS cardId, c.title AS title, c.dueEpochDay AS dueEpochDay,
-                  b.id AS boardId, b.title AS boardTitle, s.title AS stackTitle, c.done AS done
+                  b.id AS boardId, b.title AS boardTitle, b.color AS boardColor, s.title AS stackTitle, c.done AS done
            FROM cards c JOIN stacks s ON s.id = c.stackId JOIN boards b ON b.id = c.boardId
            ORDER BY c.dueEpochDay IS NULL, c.dueEpochDay, c.title COLLATE NOCASE""",
     )
@@ -35,7 +42,7 @@ abstract class DeckDao {
 
     @Query(
         """SELECT c.id AS cardId, c.title AS title, c.dueEpochDay AS dueEpochDay,
-                  b.id AS boardId, b.title AS boardTitle, s.title AS stackTitle, c.done AS done
+                  b.id AS boardId, b.title AS boardTitle, b.color AS boardColor, s.title AS stackTitle, c.done AS done
            FROM cards c JOIN stacks s ON s.id = c.stackId JOIN boards b ON b.id = c.boardId
            ORDER BY c.dueEpochDay IS NULL, c.dueEpochDay, c.title COLLATE NOCASE""",
     )
@@ -112,7 +119,7 @@ abstract class DeckDao {
         BoardEntity::class, StackEntity::class, CardEntity::class, CardAssigneeEntity::class,
         PrevStackEntity::class, PendingOp::class, ChangeEventEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class DeckDatabase : RoomDatabase() {
