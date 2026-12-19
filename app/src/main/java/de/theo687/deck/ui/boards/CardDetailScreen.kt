@@ -154,9 +154,9 @@ fun CardDetailContent(
                         textDecoration = if (it0.checked) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
                         color = if (it0.checked) c.ink2 else MaterialTheme.colorScheme.onBackground,
                     )
-                    IconBtn(R.drawable.ic_close, "Punkt entfernen", c.ink2) {
+                    IconBtn(R.drawable.ic_close, "Punkt entfernen", c.ink2, onClick = {
                         description = removeChecklistLine(description, it0.lineIndex)
-                        onSave(title.ifBlank { card.title }, description, due)
+                    })
                     }
                 }
             }
