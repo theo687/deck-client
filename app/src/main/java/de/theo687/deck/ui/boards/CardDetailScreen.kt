@@ -45,7 +45,10 @@ import de.theo687.deck.R
 import de.theo687.deck.data.local.CardAssigneeEntity
 import de.theo687.deck.data.local.CardEntity
 import de.theo687.deck.data.local.StackEntity
+import de.theo687.deck.data.remote.BoardDetailDto
 import de.theo687.deck.data.remote.CommentDto
+import de.theo687.deck.data.remote.LabelDto
+import de.theo687.deck.data.remote.UserDto
 import de.theo687.deck.ui.common.Avatar
 import de.theo687.deck.ui.common.IconBtn
 import de.theo687.deck.ui.common.LabelPill
@@ -68,6 +71,9 @@ fun CardDetailContent(
     stacks: List<StackEntity>,
     people: List<CardAssigneeEntity>,
     comments: List<CommentDto>,
+    boardDetail: BoardDetailDto?,
+    onToggleLabel: (LabelDto, Boolean) -> Unit,
+    onToggleAssignee: (UserDto, Boolean) -> Unit,
     onClose: () -> Unit,
     onSave: (title: String, description: String, dueEpochDay: Long?) -> Unit,
     onMove: (stackId: Long) -> Unit,
@@ -123,11 +129,43 @@ fun CardDetailContent(
             DetailRow("Zuständig") {
                 if (people.isEmpty()) Text("Niemand", color = c.ink2, fontSize = 15.sp)
                 else Row(Modifier.padding(start = 6.dp)) { people.forEachIndexed { i, p -> Avatar(initials(p.displayName), small = true, modifier = Modifier.offset(x = (-6 * i).dp)) } }
+                var open by rememberSaveable { mutableStateOf(false) }
+                ChangePill(enabled = boardDetail != null, onClick = { open = true }) {
+                    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                        val members = boardDetail?.members.orEmpty()
+                        if (members.isEmpty()) Text("Keine Mitglieder gefunden", color = c.ink2, fontSize = 14.sp, modifier = Modifier.padding(16.dp))
+                        members.forEach { u ->
+                            val on = people.any { it.uid == u.uid }
+                            DropdownMenuItem(
+                                text = { Text(u.displayname ?: u.uid) },
+                                leadingIcon = { Checkbox(checked = on, onCheckedChange = null) },
+                                onClick = { onToggleAssignee(u, !on) },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            )
+                        }
+                    }
+                }
             }
             DetailRow("Labels") {
                 val labels = card.labels.split('\u001f').filter { it.isNotBlank() }
                 if (labels.isEmpty()) Text("Keine", color = c.ink2, fontSize = 15.sp)
-                else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { labels.forEach { LabelPill(it) } }
+                else Row(Modifier.weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(6.dp)) { labels.forEach { LabelPill(it) } }
+                var open by rememberSaveable { mutableStateOf(false) }
+                ChangePill(enabled = boardDetail != null, onClick = { open = true }) {
+                    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                        val all = boardDetail?.labels.orEmpty()
+                        if (all.isEmpty()) Text("Dieses Board hat keine Labels", color = c.ink2, fontSize = 14.sp, modifier = Modifier.padding(16.dp))
+                        all.forEach { l ->
+                            val on = l.title in labels
+                            DropdownMenuItem(
+                                text = { Text(l.title) },
+                                leadingIcon = { Checkbox(checked = on, onCheckedChange = null) },
+                                onClick = { onToggleLabel(l, !on) },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            )
+                        }
+                    }
+                }
             }
 
             HorizontalDivider(color = c.line)
@@ -204,6 +242,19 @@ fun CardDetailContent(
             },
             dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Abbrechen") } },
         ) { DatePicker(state) }
+    }
+}
+
+/** Rechtsbündige „Ändern“-Pille; [menu] wird im selben Box-Anker gezeichnet. */
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.ChangePill(enabled: Boolean, onClick: () -> Unit, menu: @Composable () -> Unit) {
+    val c = DeckTheme.colors
+    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+        Text(
+            "Ändern", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (enabled) c.ink2 else c.ink2.copy(alpha = 0.4f),
+            modifier = Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(99.dp)).background(c.sunk).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        )
+        menu()
     }
 }
 

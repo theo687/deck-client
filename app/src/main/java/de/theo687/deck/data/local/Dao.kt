@@ -71,6 +71,9 @@ abstract class DeckDao {
     @Query("UPDATE cards SET title = :title, description = :description, dueEpochDay = :due WHERE id = :id")
     abstract suspend fun updateLocal(id: Long, title: String, description: String, due: Long?)
 
+    @Query("UPDATE cards SET labels = :labels WHERE id = :id") abstract suspend fun setCardLabels(id: Long, labels: String)
+    @Query("DELETE FROM card_assignees WHERE cardId = :cardId AND uid = :uid") abstract suspend fun deleteAssignee(cardId: Long, uid: String)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun insertBoards(items: List<BoardEntity>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun insertStacks(items: List<StackEntity>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun insertCards(items: List<CardEntity>)

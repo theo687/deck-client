@@ -31,7 +31,18 @@ import okhttp3.Credentials as BasicAuth
 
 @Serializable data class AssignmentDto(val participant: UserDto)
 
-@Serializable data class LabelDto(val title: String = "", val color: String? = null)
+@Serializable data class LabelDto(val id: Long = 0, val title: String = "", val color: String? = null)
+
+/** Board mit Labels und Mitgliedern (für die Auswahl im Kartendetail). */
+@Serializable data class BoardDetailDto(
+    val id: Long,
+    val labels: List<LabelDto> = emptyList(),
+    val users: List<UserDto> = emptyList(),
+    val owner: UserDto? = null,
+) {
+    /** Besitzer und Mitglieder ohne Doppelte. */
+    val members: List<UserDto> get() = (listOfNotNull(owner) + users).distinctBy { it.uid }
+}
 
 @Serializable data class CardDto(
     val id: Long,
@@ -99,6 +110,16 @@ class DeckApi(
     private val ocs = "${credentials.server}/ocs/v2.php/apps/deck/api/v1.0"
 
     suspend fun boards(): List<BoardDto> = json.decodeFromString(call("GET", "$base/boards"))
+
+    suspend fun board(boardId: Long): BoardDetailDto = json.decodeFromString(call("GET", "$base/boards/$boardId"))
+
+    suspend fun setLabel(boardId: Long, stackId: Long, cardId: Long, labelId: Long, on: Boolean) {
+        call("PUT", "$base/boards/$boardId/stacks/$stackId/cards/$cardId/${if (on) "assignLabel" else "removeLabel"}", buildJsonObject { put("labelId", labelId) })
+    }
+
+    suspend fun setAssignee(boardId: Long, stackId: Long, cardId: Long, uid: String, on: Boolean) {
+        call("PUT", "$base/boards/$boardId/stacks/$stackId/cards/$cardId/${if (on) "assignUser" else "unassignUser"}", buildJsonObject { put("userId", uid) })
+    }
 
     suspend fun stacks(boardId: Long): List<StackDto> = json.decodeFromString(call("GET", "$base/boards/$boardId/stacks"))
 
