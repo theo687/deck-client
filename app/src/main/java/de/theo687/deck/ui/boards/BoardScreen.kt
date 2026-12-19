@@ -32,6 +32,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -81,6 +82,8 @@ fun BoardScreen(
     me: String,
     loading: Boolean,
     onBack: () -> Unit,
+    onShift: (cardId: Long, delta: Int) -> Unit,
+    onMove: (cardId: Long, stackId: Long) -> Unit,
     onOpenCard: (Long) -> Unit,
     onCreate: (stackId: Long, title: String) -> Unit,
 ) {
@@ -162,7 +165,11 @@ fun BoardScreen(
                         }
                         LazyColumn(Modifier.fillMaxSize(), state = lists.getValue(stack.id), contentPadding = PaddingValues(bottom = 140.dp)) {
                             items(list, key = { it.id }) { card ->
-                                BoardCard(card, byCard[card.id].orEmpty(), today, Modifier.animateItem(), onOpen = { onOpenCard(card.id) })
+                                BoardCard(
+                                    card, byCard[card.id].orEmpty(), today, Modifier.animateItem(), onOpen = { onOpenCard(card.id) },
+                                    stacks = stacks, isFirst = card.id == list.firstOrNull()?.id, isLast = card.id == list.lastOrNull()?.id,
+                                    onShift = { onShift(card.id, it) }, onMove = { onMove(card.id, it) },
+                                )
                             }
                         }
                     }
@@ -231,9 +238,22 @@ private fun RailItem(label: String, icon: Int, onClick: () -> Unit) {
 
 /** Karte im Stapel: Titel, darunter Frist, Kommentare, Labels und überlappende Avatare. */
 @Composable
-private fun BoardCard(card: CardEntity, people: List<CardAssigneeEntity>, today: Long, modifier: Modifier, onOpen: () -> Unit) {
+private fun BoardCard(
+    card: CardEntity, people: List<CardAssigneeEntity>, today: Long, modifier: Modifier, onOpen: () -> Unit,
+    stacks: List<StackEntity>, isFirst: Boolean, isLast: Boolean, onShift: (Int) -> Unit, onMove: (Long) -> Unit,
+) {
     val c = DeckTheme.colors
-    DeckCard(modifier.padding(bottom = 12.dp), onClick = onOpen) {
+    var menu by rememberSaveable(card.id) { mutableStateOf(false) }
+    DeckCard(modifier.padding(bottom = 12.dp), onClick = onOpen, onLongClick = { menu = true }) {
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text("Nach oben") }, enabled = !isFirst, onClick = { menu = false; onShift(-1) }, modifier = Modifier.heightIn(min = 48.dp))
+            DropdownMenuItem(text = { Text("Nach unten") }, enabled = !isLast, onClick = { menu = false; onShift(1) }, modifier = Modifier.heightIn(min = 48.dp))
+            HorizontalDivider(color = c.line)
+            Text("Verschieben nach", color = c.ink2, fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+            stacks.filter { it.id != card.stackId }.forEach { s ->
+                DropdownMenuItem(text = { Text(s.title) }, onClick = { menu = false; onMove(s.id) }, modifier = Modifier.heightIn(min = 48.dp))
+            }
+        }
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 Text(

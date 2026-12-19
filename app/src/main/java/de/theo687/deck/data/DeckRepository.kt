@@ -153,6 +153,19 @@ class DeckRepository(
     }
 
     /** Nur online: legt die Karte an und lädt den Bestand neu. */
+    /** Verschiebt die Karte innerhalb ihres Stapels um [delta] Plätze (−1 = nach oben); offlinefähig über die Warteschlange. */
+    suspend fun shiftCard(cardId: Long, delta: Int) {
+        val card = dao.card(cardId) ?: return
+        val list = dao.cardsInStack(card.stackId).toMutableList()
+        val i = list.indexOfFirst { it.id == cardId }
+        val j = i + delta
+        if (i < 0 || j !in list.indices) return
+        list.add(j, list.removeAt(i))
+        list.forEachIndexed { idx, c -> if (c.position != idx) dao.setPosition(c.id, idx) }
+        dao.insertOp(PendingOp(kind = KIND_MOVE, cardId = cardId, boardId = card.boardId, fromStackId = card.stackId, toStackId = card.stackId, position = j, setDone = null))
+        runCatching { flushQueue() }
+    }
+
     suspend fun createCard(boardId: Long, stackId: Long, title: String) {
         api.createCard(boardId, stackId, title.trim())
         refresh()
@@ -207,7 +220,7 @@ class DeckRepository(
 
     private suspend fun execute(op: PendingOp) {
         val card = dao.card(op.cardId) ?: return
-        if (op.kind == KIND_MOVE && op.fromStackId != op.toStackId) {
+        if (op.kind == KIND_MOVE && (op.fromStackId != op.toStackId || op.setDone == null)) {
             api.reorderCard(op.boardId, op.fromStackId, op.cardId, op.toStackId, op.position)
         }
         // Beschreibung/Frist/Status hängen am Karten-PUT; Titel und Co. aus dem aktuellen lokalen Stand senden.
