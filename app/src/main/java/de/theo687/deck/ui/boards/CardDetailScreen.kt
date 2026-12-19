@@ -16,7 +16,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.offset
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -79,6 +81,7 @@ fun CardDetailContent(
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var menu by rememberSaveable { mutableStateOf(false) }
     var comment by rememberSaveable { mutableStateOf("") }
+    var newItem by rememberSaveable { mutableStateOf("") }
     val dirty = title != card.title || description != card.description || due != card.dueEpochDay
     val today = LocalDate.now().toEpochDay()
 
@@ -128,7 +131,43 @@ fun CardDetailContent(
             }
 
             HorizontalDivider(color = c.line)
-            Text("Beschreibung", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+            val items = parseChecklist(description)
+            val progress = checklistProgress(description)
+            Text(
+                if (progress != null) "Aufgaben · ${progress.done} von ${progress.total}" else "Aufgaben",
+                fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
+            )
+            if (progress != null) {
+                LinearProgressIndicator(
+                    progress = { progress.fraction }, modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(99.dp)),
+                    color = MaterialTheme.colorScheme.primary, trackColor = c.sunk,
+                )
+            }
+            items.forEach { it0 ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = it0.checked, onCheckedChange = {
+                        description = toggleChecklistLine(description, it0.lineIndex)
+                        onSave(title.ifBlank { card.title }, description, due)
+                    })
+                    Text(
+                        it0.text, modifier = Modifier.weight(1f), fontSize = 15.sp,
+                        textDecoration = if (it0.checked) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
+                        color = if (it0.checked) c.ink2 else MaterialTheme.colorScheme.onBackground,
+                    )
+                    IconBtn(R.drawable.ic_close, "Punkt entfernen", c.ink2, onClick = {
+                        description = removeChecklistLine(description, it0.lineIndex)
+                        onSave(title.ifBlank { card.title }, description, due)
+                    })
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(newItem, { newItem = it }, placeholder = { Text("Punkt hinzufügen …") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f))
+                TextButton(enabled = newItem.isNotBlank(), onClick = {
+                    description = appendChecklistItem(description, newItem); newItem = ""
+                    onSave(title.ifBlank { card.title }, description, due)
+                }) { Text("Hinzufügen") }
+            }
+            Text("Beschreibung", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
             OutlinedTextField(description, { description = it }, placeholder = { Text("Beschreibung (Markdown)") }, minLines = 3, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
 
             Text("Kommentare", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 20.dp))
