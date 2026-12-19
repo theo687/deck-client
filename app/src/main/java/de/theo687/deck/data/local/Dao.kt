@@ -120,7 +120,7 @@ abstract class DeckDao {
         PrevStackEntity::class, PendingOp::class, ChangeEventEntity::class,
     ],
     version = 4,
-    exportSchema = true,
+    exportSchema = false,
 )
 abstract class DeckDatabase : RoomDatabase() {
     abstract fun dao(): DeckDao
