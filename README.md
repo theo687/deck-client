@@ -1,4 +1,4 @@
-# Desk for Android
+# Deck for Android
 
 Eine native Android-App für Nextcloud Deck (Kotlin, Jetpack Compose, Material 3).
 
@@ -16,3 +16,4 @@ liegen unter `res/font` (Lizenz: SIL OFL 1.1, siehe `docs/licenses`).
 ## Stand
 
 - M0: Projektgerüst, Compose-Theme, CI
+- M1: Login Flow v2, Deck-API, Room-Cache, Aufgaben-Ansicht mit Personenfilter
