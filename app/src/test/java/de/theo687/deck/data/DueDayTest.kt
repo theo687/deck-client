@@ -17,4 +17,12 @@ class DueDayTest {
         assertNull(DeckRepository.parseDueDay("", utc))
         assertNull(DeckRepository.parseDueDay("kaputt", utc))
     }
+
+    @Test fun dueIsoRoundTrips() {
+        val day = LocalDate.of(2026, 12, 24).toEpochDay()
+        val iso = DeckRepository.dueIso(day, utc)
+        assertEquals("2026-12-24T00:00:00Z", iso)
+        assertEquals(day, DeckRepository.parseDueDay(iso, utc))
+        assertNull(DeckRepository.dueIso(null, utc))
+    }
 }

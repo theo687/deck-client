@@ -17,9 +17,32 @@ data class CardEntity(
     val boardId: Long,
     val stackId: Long,
     val title: String,
+    val description: String,
+    val ownerUid: String,
     val dueEpochDay: Long?,
     val position: Int,
+    val done: Boolean,
 )
 
 @Entity(tableName = "card_assignees", primaryKeys = ["cardId", "uid"], indices = [Index("uid")])
 data class CardAssigneeEntity(val cardId: Long, val uid: String, val displayName: String)
+
+/** Stapel, aus dem eine Karte als erledigt markiert wurde, damit „Wieder öffnen“ dorthin zurückkehrt. */
+@Entity(tableName = "prev_stacks")
+data class PrevStackEntity(@PrimaryKey val cardId: Long, val stackId: Long)
+
+/**
+ * Offline-Warteschlange für Schreibzugriffe. kind = MOVE (Stapelwechsel, ggf. mit Erledigt-Status)
+ * oder UPDATE (Titel, Beschreibung, Frist). Wird in Reihenfolge abgearbeitet.
+ */
+@Entity(tableName = "pending_ops")
+data class PendingOp(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val kind: String,
+    val cardId: Long,
+    val boardId: Long,
+    val fromStackId: Long,
+    val toStackId: Long,
+    val position: Int,
+    val setDone: Boolean?,
+)

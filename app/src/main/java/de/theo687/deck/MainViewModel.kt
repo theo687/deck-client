@@ -4,6 +4,13 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.theo687.deck.data.DeckRepository
+import de.theo687.deck.data.ToggleResult
+import de.theo687.deck.data.local.CardEntity
+import de.theo687.deck.data.local.StackEntity
+import de.theo687.deck.data.remote.CommentDto
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import de.theo687.deck.data.auth.Credentials
 import de.theo687.deck.data.auth.LoginFailedException
 import de.theo687.deck.data.auth.LoginFlowV2
@@ -34,6 +41,12 @@ sealed interface LoginUi {
     data class Failed(val message: String) : LoginUi
 }
 
+/** Einmalige Ereignisse für die Oberfläche (Snackbar mit „Rückgängig“, Rückfrage). */
+sealed interface UiEvent {
+    data class Message(val text: String, val undoCardId: Long? = null) : UiEvent
+    data class AskCreateDoneStack(val boardId: Long, val cardId: Long) : UiEvent
+}
+
 data class TasksUi(
     val people: List<Person> = emptyList(),
     val selected: Set<String> = emptySet(),
@@ -51,7 +64,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val refreshError = MutableStateFlow<String?>(null)
 
     private val repository: StateFlow<DeckRepository?> = session
-        .map { c -> c?.let { DeckRepository(DeckApi(it), deckApp.database.dao()) } }
+        .map { c -> c?.let { DeckRepository(DeckApi(it), deckApp.database.dao(), deckApp.meta) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** null = Standard: nur „Ich“. */
@@ -75,6 +88,85 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }.stateIn(viewModelScope, SharingStarted.Eagerly, TasksUi())
 
     private var loginJob: Job? = null
+
+    private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 8)
+    val events: SharedFlow<UiEvent> = _events.asSharedFlow()
+
+    val pendingCount: StateFlow<Int> = repository
+        .flatMapLatest { it?.pendingCount ?: flowOf(0) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    val comments = MutableStateFlow<List<CommentDto>>(emptyList())
+
+    fun stacks(boardId: Long): kotlinx.coroutines.flow.Flow<List<StackEntity>> =
+        repository.flatMapLatest { it?.stacks(boardId) ?: flowOf(emptyList()) }
+
+    fun boardCards(boardId: Long): kotlinx.coroutines.flow.Flow<List<CardEntity>> =
+        repository.flatMapLatest { it?.boardCards(boardId) ?: flowOf(emptyList()) }
+
+    fun card(cardId: Long): kotlinx.coroutines.flow.Flow<CardEntity?> =
+        repository.flatMapLatest { it?.card(cardId) ?: flowOf(null) }
+
+    /** Abhaken bzw. Wieder öffnen; [fromUndo] verhindert, dass das Rückgängig-Ergebnis selbst wieder „Rückgängig“ anbietet. */
+    fun toggleDone(cardId: Long, fromUndo: Boolean = false) {
+        val repo = repository.value ?: return
+        viewModelScope.launch {
+            when (val r = repo.toggleDone(cardId)) {
+                is ToggleResult.Changed -> _events.emit(
+                    UiEvent.Message(
+                        if (r.markedDone) "Nach „${r.targetTitle}“ verschoben" else "Wieder geöffnet, zurück in „${r.targetTitle}“",
+                        undoCardId = if (fromUndo) null else cardId,
+                    ),
+                )
+                is ToggleResult.NeedsDoneStack -> _events.emit(UiEvent.AskCreateDoneStack(r.boardId, cardId))
+                ToggleResult.Unavailable -> _events.emit(UiEvent.Message("Aktion nicht möglich"))
+            }
+        }
+    }
+
+    fun createDoneStackAndMark(boardId: Long, cardId: Long) = online("Spalte „Erledigt“ konnte nicht angelegt werden") {
+        it.createDoneStack(boardId)
+        toggleDone(cardId)
+    }
+
+    fun moveCard(cardId: Long, stackId: Long) {
+        val repo = repository.value ?: return
+        viewModelScope.launch { repo.moveCard(cardId, stackId) }
+    }
+
+    fun updateCard(cardId: Long, title: String, description: String, dueEpochDay: Long?) {
+        val repo = repository.value ?: return
+        viewModelScope.launch { repo.updateCard(cardId, title, description, dueEpochDay) }
+    }
+
+    fun createCard(boardId: Long, stackId: Long, title: String) = online("Karte konnte nicht angelegt werden (offline?)") {
+        it.createCard(boardId, stackId, title)
+    }
+
+    fun loadComments(cardId: Long) {
+        val repo = repository.value ?: return
+        viewModelScope.launch {
+            comments.value = emptyList()
+            comments.value = runCatching { repo.comments(cardId) }.getOrDefault(emptyList())
+        }
+    }
+
+    fun addComment(cardId: Long, text: String) = online("Kommentar konnte nicht gesendet werden (offline?)") {
+        it.addComment(cardId, text)
+        comments.value = runCatching { it.comments(cardId) }.getOrDefault(comments.value)
+    }
+
+    /** Aktionen, die den Server brauchen (kein Offline-Queue): Fehler als Meldung statt Absturz. */
+    private fun online(errorText: String, block: suspend (DeckRepository) -> Unit) {
+        val repo = repository.value ?: return
+        viewModelScope.launch {
+            try {
+                block(repo)
+            } catch (e: Exception) {
+                _events.emit(UiEvent.Message(errorText))
+            }
+        }
+    }
 
     init {
         if (session.value != null) refresh()

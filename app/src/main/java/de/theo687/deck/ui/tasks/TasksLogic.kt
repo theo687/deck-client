@@ -20,6 +20,7 @@ data class TaskItem(
     val stackTitle: String,
     val dueEpochDay: Long?,
     val people: List<Person>,
+    val done: Boolean,
     val group: TaskGroup,
 )
 
@@ -48,13 +49,13 @@ fun buildTasks(
         if (people.none { it.uid in selected }) return@mapNotNull null
         val due = row.dueEpochDay
         val group = when {
-            isDoneStack(row.stackTitle) -> TaskGroup.Done
+            row.done || isDoneStack(row.stackTitle) -> TaskGroup.Done
             due == null -> TaskGroup.NoDate
             due < today -> TaskGroup.Overdue
             due < today + 7 -> TaskGroup.ThisWeek
             else -> TaskGroup.Later
         }
-        TaskItem(row.cardId, row.title, row.boardTitle, row.stackTitle, due, people, group)
+        TaskItem(row.cardId, row.title, row.boardTitle, row.stackTitle, due, people, group == TaskGroup.Done, group)
     }
     return TaskGroup.entries.associateWith { g -> items.filter { it.group == g } }.filterValues { it.isNotEmpty() }
 }

@@ -5,9 +5,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import okhttp3.Credentials as BasicAuth
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Credentials as BasicAuth
 
 @Serializable data class BoardDto(
     val id: Long,
@@ -24,10 +33,23 @@ import okhttp3.Request
 @Serializable data class CardDto(
     val id: Long,
     val title: String,
+    val description: String? = null,
     val duedate: String? = null,
     val order: Int = 0,
+    /** Fehlt bei älteren Deck-Versionen komplett; null-Wert heißt „nicht erledigt“. */
+    val done: JsonElement? = null,
+    val owner: JsonElement? = null,
     val assignedUsers: List<AssignmentDto> = emptyList(),
-)
+) {
+    /** Neuere Deck-Versionen führen ein eigenes Erledigt-Feld, ältere nur die Spalte. */
+    val supportsDoneField: Boolean get() = done != null
+    val isDone: Boolean get() = (done as? JsonPrimitive)?.let { it !is JsonNull && it.content != "false" && it.content.isNotEmpty() } ?: false
+    val ownerUid: String get() = when (val o = owner) {
+        is JsonObject -> (o["uid"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        is JsonPrimitive -> o.contentOrNull.orEmpty()
+        else -> ""
+    }
+}
 
 @Serializable data class StackDto(
     val id: Long,
@@ -36,30 +58,78 @@ import okhttp3.Request
     val cards: List<CardDto>? = null,
 )
 
+@Serializable data class CommentDto(
+    val id: Long,
+    val message: String,
+    val actorDisplayName: String? = null,
+    val actorId: String? = null,
+    val creationDateTime: String? = null,
+)
+
+@Serializable private data class OcsComments(val ocs: Data) {
+    @Serializable data class Data(val data: List<CommentDto> = emptyList())
+}
+
 class DeckApiException(val code: Int, message: String) : Exception(message)
 
-/** Dünner Client für die Deck-REST-API v1.1 (/index.php/apps/deck/api/v1.1). */
+/** Dünner Client für die Deck-REST-API v1.1 (/index.php/apps/deck/api/v1.1) und die OCS-Kommentare. */
 class DeckApi(
     private val credentials: Credentials,
     private val client: OkHttpClient = OkHttpClient(),
 ) {
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     private val base = "${credentials.server}/index.php/apps/deck/api/v1.1"
+    private val ocs = "${credentials.server}/ocs/v2.php/apps/deck/api/v1.0"
 
-    suspend fun boards(): List<BoardDto> = get("$base/boards")
+    suspend fun boards(): List<BoardDto> = json.decodeFromString(call("GET", "$base/boards"))
 
-    suspend fun stacks(boardId: Long): List<StackDto> = get("$base/boards/$boardId/stacks")
+    suspend fun stacks(boardId: Long): List<StackDto> = json.decodeFromString(call("GET", "$base/boards/$boardId/stacks"))
 
-    private suspend inline fun <reified T> get(url: String): T = withContext(Dispatchers.IO) {
+    suspend fun createStack(boardId: Long, title: String, order: Int): StackDto =
+        json.decodeFromString(call("POST", "$base/boards/$boardId/stacks", buildJsonObject { put("title", title); put("order", order) }))
+
+    suspend fun createCard(boardId: Long, stackId: Long, title: String): CardDto =
+        json.decodeFromString(
+            call("POST", "$base/boards/$boardId/stacks/$stackId/cards", buildJsonObject { put("title", title); put("type", "plain"); put("order", 999) }),
+        )
+
+    /** Verschiebt eine Karte: [fromStackId] steht im Pfad, das Ziel im Body. */
+    suspend fun reorderCard(boardId: Long, fromStackId: Long, cardId: Long, toStackId: Long, order: Int) {
+        call("PUT", "$base/boards/$boardId/stacks/$fromStackId/cards/$cardId/reorder", buildJsonObject { put("order", order); put("stackId", toStackId) })
+    }
+
+    /** [doneIso] wird nur gesendet, wenn [sendDone] gesetzt ist (Server kennt das Feld); null = nicht erledigt. */
+    suspend fun updateCard(
+        boardId: Long, stackId: Long, cardId: Long,
+        title: String, description: String, owner: String, order: Int,
+        dueIso: String?, sendDone: Boolean, doneIso: String?,
+    ) {
+        val body = buildJsonObject {
+            put("title", title); put("description", description); put("type", "plain")
+            put("owner", owner); put("order", order); put("duedate", dueIso)
+            if (sendDone) put("done", doneIso)
+        }
+        call("PUT", "$base/boards/$boardId/stacks/$stackId/cards/$cardId", body)
+    }
+
+    suspend fun comments(cardId: Long): List<CommentDto> =
+        runCatching { json.decodeFromString<OcsComments>(call("GET", "$ocs/cards/$cardId/comments")).ocs.data }.getOrDefault(emptyList())
+
+    suspend fun addComment(cardId: Long, message: String) {
+        call("POST", "$ocs/cards/$cardId/comments", buildJsonObject { put("message", message) })
+    }
+
+    private suspend fun call(method: String, url: String, body: JsonObject? = null): String = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url(url)
             .header("Authorization", BasicAuth.basic(credentials.loginName, credentials.appPassword))
             .header("OCS-APIRequest", "true")
             .header("Accept", "application/json")
+            .method(method, body?.toString()?.toRequestBody("application/json".toMediaType()))
             .build()
         client.newCall(request).execute().use { resp ->
             if (!resp.isSuccessful) throw DeckApiException(resp.code, "Deck-API antwortet mit ${resp.code}")
-            json.decodeFromString<T>(resp.body!!.string())
+            resp.body?.string().orEmpty()
         }
     }
 }

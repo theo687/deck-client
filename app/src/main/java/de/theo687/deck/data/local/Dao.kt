@@ -17,6 +17,7 @@ data class TaskRow(
     val boardId: Long,
     val boardTitle: String,
     val stackTitle: String,
+    val done: Boolean,
 )
 
 @Dao
@@ -26,7 +27,7 @@ abstract class DeckDao {
 
     @Query(
         """SELECT c.id AS cardId, c.title AS title, c.dueEpochDay AS dueEpochDay,
-                  b.id AS boardId, b.title AS boardTitle, s.title AS stackTitle
+                  b.id AS boardId, b.title AS boardTitle, s.title AS stackTitle, c.done AS done
            FROM cards c JOIN stacks s ON s.id = c.stackId JOIN boards b ON b.id = c.boardId
            ORDER BY c.dueEpochDay IS NULL, c.dueEpochDay, c.title COLLATE NOCASE""",
     )
@@ -35,16 +36,45 @@ abstract class DeckDao {
     @Query("SELECT * FROM card_assignees")
     abstract fun observeAssignees(): Flow<List<CardAssigneeEntity>>
 
+    @Query("SELECT * FROM stacks WHERE boardId = :boardId ORDER BY position")
+    abstract fun observeStacks(boardId: Long): Flow<List<StackEntity>>
+
+    @Query("SELECT * FROM cards WHERE boardId = :boardId ORDER BY position")
+    abstract fun observeBoardCards(boardId: Long): Flow<List<CardEntity>>
+
+    @Query("SELECT * FROM cards WHERE id = :id")
+    abstract fun observeCard(id: Long): Flow<CardEntity?>
+
+    @Query("SELECT * FROM cards WHERE id = :id") abstract suspend fun card(id: Long): CardEntity?
+    @Query("SELECT * FROM stacks WHERE id = :id") abstract suspend fun stack(id: Long): StackEntity?
+    @Query("SELECT * FROM stacks WHERE boardId = :boardId ORDER BY position") abstract suspend fun stacks(boardId: Long): List<StackEntity>
+    @Query("SELECT COALESCE(MAX(position), 0) FROM cards WHERE stackId = :stackId") abstract suspend fun maxPosition(stackId: Long): Int
+
+    @Query("UPDATE cards SET stackId = :stackId, position = :position, done = :done WHERE id = :id")
+    abstract suspend fun moveLocal(id: Long, stackId: Long, position: Int, done: Boolean)
+
+    @Query("UPDATE cards SET title = :title, description = :description, dueEpochDay = :due WHERE id = :id")
+    abstract suspend fun updateLocal(id: Long, title: String, description: String, due: Long?)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun insertBoards(items: List<BoardEntity>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun insertStacks(items: List<StackEntity>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun insertCards(items: List<CardEntity>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun insertAssignees(items: List<CardAssigneeEntity>)
+
     @Query("DELETE FROM boards") abstract suspend fun clearBoards()
     @Query("DELETE FROM stacks") abstract suspend fun clearStacks()
     @Query("DELETE FROM cards") abstract suspend fun clearCards()
     @Query("DELETE FROM card_assignees") abstract suspend fun clearAssignees()
 
-    /** Ersetzt den gesamten Bestand atomar durch den frisch geladenen Server-Stand. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun setPrev(item: PrevStackEntity)
+    @Query("SELECT stackId FROM prev_stacks WHERE cardId = :cardId") abstract suspend fun prev(cardId: Long): Long?
+
+    @Insert abstract suspend fun insertOp(op: PendingOp): Long
+    @Query("SELECT * FROM pending_ops ORDER BY id") abstract suspend fun ops(): List<PendingOp>
+    @Query("DELETE FROM pending_ops WHERE id = :id") abstract suspend fun deleteOp(id: Long)
+    @Query("SELECT COUNT(*) FROM pending_ops") abstract fun observePendingCount(): Flow<Int>
+
+    /** Ersetzt den Server-Bestand atomar; die Offline-Warteschlange bleibt unberührt. */
     @Transaction
     open suspend fun replaceAll(
         boards: List<BoardEntity>,
@@ -58,8 +88,11 @@ abstract class DeckDao {
 }
 
 @Database(
-    entities = [BoardEntity::class, StackEntity::class, CardEntity::class, CardAssigneeEntity::class],
-    version = 1,
+    entities = [
+        BoardEntity::class, StackEntity::class, CardEntity::class, CardAssigneeEntity::class,
+        PrevStackEntity::class, PendingOp::class,
+    ],
+    version = 2,
     exportSchema = true,
 )
 abstract class DeckDatabase : RoomDatabase() {
