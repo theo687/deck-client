@@ -13,6 +13,7 @@ import de.theo687.deck.data.local.DeckDao
 import de.theo687.deck.data.local.PendingOp
 import de.theo687.deck.data.local.PrevStackEntity
 import de.theo687.deck.data.local.StackEntity
+import de.theo687.deck.data.remote.AttachmentDto
 import de.theo687.deck.data.remote.BoardDetailDto
 import de.theo687.deck.data.remote.CommentDto
 import de.theo687.deck.data.remote.LabelDto
@@ -180,6 +181,11 @@ class DeckRepository(
         if (on) dao.insertAssignees(listOf(CardAssigneeEntity(card.id, user.uid, user.displayname ?: user.uid)))
         else dao.deleteAssignee(card.id, user.uid)
     }
+
+    suspend fun attachments(card: CardEntity): List<AttachmentDto> = api.attachments(card.boardId, card.stackId, card.id)
+
+    suspend fun downloadAttachment(card: CardEntity, attachment: AttachmentDto, target: java.io.File) =
+        api.downloadAttachment(card.boardId, card.stackId, card.id, attachment.id, target)
 
     suspend fun comments(cardId: Long): List<CommentDto> = api.comments(cardId)
 

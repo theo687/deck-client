@@ -9,6 +9,7 @@ import de.theo687.deck.data.ToggleResult
 import de.theo687.deck.widget.DeckTasksWidget
 import de.theo687.deck.data.local.CardEntity
 import de.theo687.deck.data.local.StackEntity
+import de.theo687.deck.data.remote.AttachmentDto
 import de.theo687.deck.data.remote.BoardDetailDto
 import de.theo687.deck.data.remote.CommentDto
 import de.theo687.deck.data.remote.LabelDto
@@ -204,6 +205,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setLabel(card: CardEntity, label: LabelDto, on: Boolean) = online("Label konnte nicht geändert werden (offline?)") { it.setLabel(card, label, on) }
 
     fun setAssignee(card: CardEntity, user: UserDto, on: Boolean) = online("Zuständigkeit konnte nicht geändert werden (offline?)") { it.setAssignee(card, user, on) }
+
+    val attachments = MutableStateFlow<List<AttachmentDto>>(emptyList())
+
+    fun loadAttachments(card: CardEntity) {
+        val repo = repository.value ?: return
+        viewModelScope.launch {
+            attachments.value = emptyList()
+            attachments.value = runCatching { repo.attachments(card) }.getOrDefault(emptyList()).filter { it.type == "deck_file" }
+        }
+    }
+
+    /** Lädt den Anhang in den Cache und öffnet ihn mit einer passenden App. */
+    fun openAttachment(card: CardEntity, attachment: AttachmentDto) {
+        val repo = repository.value ?: return
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            try {
+                val dir = java.io.File(app.cacheDir, "attachments").apply { mkdirs() }
+                val safeName = attachment.data.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "datei" }
+                val file = java.io.File(dir, "${attachment.id}_$safeName")
+                repo.downloadAttachment(card, attachment, file)
+                val uri = androidx.core.content.FileProvider.getUriForFile(app, "${app.packageName}.files", file)
+                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW)
+                    .setDataAndType(uri, attachment.extendedData?.mimetype ?: "*/*")
+                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                app.startActivity(intent)
+            } catch (e: Exception) {
+                _events.emit(UiEvent.Message("Anhang konnte nicht geöffnet werden"))
+            }
+        }
+    }
 
     fun loadComments(cardId: Long) {
         val repo = repository.value ?: return
