@@ -4,7 +4,9 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.theo687.deck.data.DeckRepository
+import androidx.glance.appwidget.updateAll
 import de.theo687.deck.data.ToggleResult
+import de.theo687.deck.widget.DeckTasksWidget
 import de.theo687.deck.data.local.CardEntity
 import de.theo687.deck.data.local.StackEntity
 import de.theo687.deck.data.remote.CommentDto
@@ -135,7 +137,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleDone(cardId: Long, fromUndo: Boolean = false) {
         val repo = repository.value ?: return
         viewModelScope.launch {
-            when (val r = repo.toggleDone(cardId)) {
+            val result = repo.toggleDone(cardId)
+            refreshWidget()
+            when (val r = result) {
                 is ToggleResult.Changed -> _events.emit(
                     UiEvent.Message(
                         if (r.markedDone) "Nach „${r.targetTitle}“ verschoben" else "Wieder geöffnet, zurück in „${r.targetTitle}“",
@@ -151,6 +155,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun createDoneStackAndMark(boardId: Long, cardId: Long) = online("Spalte „Erledigt“ konnte nicht angelegt werden") {
         it.createDoneStack(boardId)
         toggleDone(cardId)
+    }
+
+    private suspend fun refreshWidget() {
+        runCatching { DeckTasksWidget().updateAll(deckApp) }
     }
 
     fun moveCard(cardId: Long, stackId: Long) {
@@ -232,6 +240,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             refreshError.value = null
             try {
                 repo.refresh()
+                refreshWidget()
             } catch (e: Exception) {
                 refreshError.value = e.message ?: "Aktualisieren fehlgeschlagen"
             } finally {

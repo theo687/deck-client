@@ -48,6 +48,14 @@ fun SettingsScreen(
         Text("Angemeldet als $account", color = DeckTheme.colors.ink2)
         HorizontalDivider()
 
+        Text("Darstellung", style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Dark" to "Dunkel", "Light" to "Hell", "System" to "System").forEach { (mode, label) ->
+                FilterChip(selected = state.themeMode == mode, onClick = { onChange { it.copy(themeMode = mode) } }, label = { Text(label) })
+            }
+        }
+        HorizontalDivider()
+
         ToggleRow("Hintergrund-Abgleich", "Prüft regelmäßig auf Änderungen", state.syncEnabled) { on -> onChange { it.copy(syncEnabled = on) } }
         Text("Intervall", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

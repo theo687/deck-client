@@ -26,6 +26,11 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.layout.Box
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,7 +54,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            DeckTheme(mode = ThemeMode.Dark) {
+            val settings by vm.settings.collectAsStateWithLifecycle()
+            val mode = runCatching { ThemeMode.valueOf(settings.themeMode) }.getOrDefault(ThemeMode.Dark)
+            DeckTheme(mode = mode) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val session by vm.session.collectAsStateWithLifecycle()
                     if (session == null) {
@@ -116,8 +123,11 @@ private fun MainShell(vm: MainViewModel, me: String) {
         },
     ) { padding ->
         Box(Modifier.padding(padding)) {
-            val cardId = openCardId
-            val boardId = openBoardId
+            AnimatedContent(
+                targetState = Triple(openCardId, openBoardId, tab),
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                label = "screen",
+            ) { (cardId, boardId, currentTab) ->
             when {
                 cardId != null -> {
                     val card by remember(cardId) { vm.card(cardId) }.collectAsStateWithLifecycle(null)
@@ -146,10 +156,11 @@ private fun MainShell(vm: MainViewModel, me: String) {
                         onCreate = { stackId, t -> vm.createCard(boardId, stackId, t) },
                     )
                 }
-                tab == Tab.Boards -> BoardsScreen(boards, onOpen = { openBoardId = it.id; openBoardTitle = it.title }, onLogout = vm::logout)
-                tab == Tab.Changes -> ChangesScreen(changeEvents, onOpenCard = { openCardId = it }, onSeen = vm::markEventsRead)
-                tab == Tab.Settings -> SettingsScreen(settings, account = me, onChange = vm::updateSettings, onLogout = vm::logout)
+                currentTab == Tab.Boards -> BoardsScreen(boards, onOpen = { openBoardId = it.id; openBoardTitle = it.title }, onLogout = vm::logout)
+                currentTab == Tab.Changes -> ChangesScreen(changeEvents, onOpenCard = { openCardId = it }, onSeen = vm::markEventsRead)
+                currentTab == Tab.Settings -> SettingsScreen(settings, account = me, onChange = vm::updateSettings, onLogout = vm::logout)
                 else -> TasksScreen(tasks, me, onToggle = { vm.togglePerson(it, me) }, onTick = { vm.toggleDone(it) }, onOpen = { openCardId = it })
+            }
             }
             if (pending > 0) {
                 Text(
