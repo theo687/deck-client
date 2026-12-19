@@ -65,6 +65,9 @@ abstract class DeckDao {
     @Query("SELECT * FROM stacks WHERE boardId = :boardId ORDER BY position") abstract suspend fun stacks(boardId: Long): List<StackEntity>
     @Query("SELECT COALESCE(MAX(position), 0) FROM cards WHERE stackId = :stackId") abstract suspend fun maxPosition(stackId: Long): Int
 
+    @Query("SELECT * FROM cards WHERE stackId = :stackId ORDER BY position, id") abstract suspend fun cardsInStack(stackId: Long): List<CardEntity>
+    @Query("UPDATE cards SET position = :position WHERE id = :id") abstract suspend fun setPosition(id: Long, position: Int)
+
     @Query("UPDATE cards SET stackId = :stackId, position = :position, done = :done WHERE id = :id")
     abstract suspend fun moveLocal(id: Long, stackId: Long, position: Int, done: Boolean)
 

@@ -177,6 +177,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         runCatching { DeckTasksWidget().updateAll(deckApp) }
     }
 
+    fun shiftCard(cardId: Long, delta: Int) {
+        val repo = repository.value ?: return
+        viewModelScope.launch { repo.shiftCard(cardId, delta) }
+    }
+
     fun moveCard(cardId: Long, stackId: Long) {
         val repo = repository.value ?: return
         viewModelScope.launch { repo.moveCard(cardId, stackId) }

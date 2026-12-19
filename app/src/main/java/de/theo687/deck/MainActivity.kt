@@ -162,6 +162,7 @@ private fun MainShell(vm: MainViewModel, me: String, darkNow: Boolean) {
                         BoardScreen(
                             title = openBoardTitle, stacks = stacks, cards = cards, assignees = allAssignees, me = me, loading = refreshing,
                             onBack = { openBoardId = null },
+                            onShift = vm::shiftCard, onMove = vm::moveCard,
                             onOpenCard = { openCardId = it },
                             onCreate = { stackId, t -> vm.createCard(boardId, stackId, t) },
                         )
