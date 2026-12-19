@@ -33,6 +33,14 @@ abstract class DeckDao {
     )
     abstract fun observeTaskRows(): Flow<List<TaskRow>>
 
+    @Query(
+        """SELECT c.id AS cardId, c.title AS title, c.dueEpochDay AS dueEpochDay,
+                  b.id AS boardId, b.title AS boardTitle, s.title AS stackTitle, c.done AS done
+           FROM cards c JOIN stacks s ON s.id = c.stackId JOIN boards b ON b.id = c.boardId
+           ORDER BY c.dueEpochDay IS NULL, c.dueEpochDay, c.title COLLATE NOCASE""",
+    )
+    abstract suspend fun taskRowsOnce(): List<TaskRow>
+
     @Query("SELECT * FROM card_assignees")
     abstract fun observeAssignees(): Flow<List<CardAssigneeEntity>>
 

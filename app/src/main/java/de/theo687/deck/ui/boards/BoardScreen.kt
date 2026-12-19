@@ -70,7 +70,7 @@ fun BoardScreen(
                 Text("${stack.title} · ${list.size}", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(vertical = 8.dp))
                 if (list.isEmpty()) Text("Keine Karten", color = DeckTheme.colors.ink2)
                 LazyColumn(Modifier.fillMaxSize()) {
-                    items(list, key = { it.id }) { c -> BoardCard(c, onOpen = { onOpenCard(c.id) }, onTick = { onTick(c.id) }) }
+                    items(list, key = { it.id }) { c -> BoardCard(c, Modifier.animateItem(), onOpen = { onOpenCard(c.id) }, onTick = { onTick(c.id) }) }
                 }
             }
         }
@@ -94,9 +94,9 @@ fun BoardScreen(
 }
 
 @Composable
-private fun BoardCard(c: CardEntity, onOpen: () -> Unit, onTick: () -> Unit) {
+private fun BoardCard(c: CardEntity, modifier: Modifier, onOpen: () -> Unit, onTick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(MaterialTheme.shapes.medium)
+        modifier.fillMaxWidth().padding(bottom = 10.dp).clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surface).clickable(onClick = onOpen).padding(vertical = 6.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

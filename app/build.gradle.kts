@@ -22,8 +22,22 @@ android {
         versionName = "0.1.0"
     }
 
+    // Signierung nur, wenn die Zugangsdaten per Umgebungsvariablen vorliegen (CI-Secrets oder lokal).
+    val keystorePath = System.getenv("DECK_KEYSTORE_FILE")
+    signingConfigs {
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("DECK_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("DECK_KEY_ALIAS")
+                keyPassword = System.getenv("DECK_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -62,6 +76,7 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.glance.appwidget)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)

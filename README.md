@@ -17,3 +17,6 @@ liegen unter `res/font` (Lizenz: SIL OFL 1.1, siehe `docs/licenses`).
 
 - M0: Projektgerüst, Compose-Theme, CI
 - M1: Login Flow v2, Deck-API, Room-Cache, Aufgaben-Ansicht mit Personenfilter
+- M2: Board-Ansicht, Kartendetail, Erledigt-Logik, Kommentare, Offline-Queue
+- M3: Hintergrund-Sync, Änderungserkennung, Benachrichtigungen, Einstellungen
+- M4: Theme-Auswahl, Animationen, Homescreen-Widget, Release-Build (siehe docs/RELEASE.md)

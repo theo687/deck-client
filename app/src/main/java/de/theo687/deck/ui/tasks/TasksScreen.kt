@@ -68,16 +68,16 @@ fun TasksScreen(ui: TasksUi, me: String, onToggle: (String) -> Unit, onTick: (Lo
                         modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
                     )
                 }
-                items(list, key = { it.cardId }) { t -> TaskCard(t, onTick = { onTick(t.cardId) }, onOpen = { onOpen(t.cardId) }) }
+                items(list, key = { it.cardId }) { t -> TaskCard(t, Modifier.animateItem(), onTick = { onTick(t.cardId) }, onOpen = { onOpen(t.cardId) }) }
             }
         }
     }
 }
 
 @Composable
-private fun TaskCard(t: TaskItem, onTick: () -> Unit, onOpen: () -> Unit) {
+private fun TaskCard(t: TaskItem, modifier: Modifier, onTick: () -> Unit, onOpen: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(MaterialTheme.shapes.medium)
+        modifier.fillMaxWidth().padding(bottom = 10.dp).clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surface).clickable(onClick = onOpen).padding(vertical = 6.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
