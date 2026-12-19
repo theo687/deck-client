@@ -6,10 +6,6 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
-}
-
 android {
     namespace = "de.theo687.deck"
     compileSdk = 35
