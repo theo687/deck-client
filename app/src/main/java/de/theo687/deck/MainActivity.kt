@@ -2,45 +2,65 @@ package de.theo687.deck
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import de.theo687.deck.ui.boards.CardDetailScreen
-import androidx.compose.ui.Alignment
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.AlertDialog
-import androidx.compose.foundation.layout.Box
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.theo687.deck.ui.boards.BoardScreen
 import de.theo687.deck.ui.boards.BoardsScreen
+import de.theo687.deck.ui.boards.CardDetailContent
 import de.theo687.deck.ui.changes.ChangesScreen
+import de.theo687.deck.ui.common.DeckIcon
 import de.theo687.deck.ui.login.LoginScreen
 import de.theo687.deck.ui.settings.SettingsScreen
 import de.theo687.deck.ui.tasks.TasksScreen
@@ -56,14 +76,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by vm.settings.collectAsStateWithLifecycle()
             val mode = runCatching { ThemeMode.valueOf(settings.themeMode) }.getOrDefault(ThemeMode.Dark)
-            DeckTheme(mode = mode) {
+            DeckTheme(mode = mode, overridesDark = settings.colorsDark, overridesLight = settings.colorsLight) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val session by vm.session.collectAsStateWithLifecycle()
                     if (session == null) {
                         val loginUi by vm.loginUi.collectAsStateWithLifecycle()
                         LoginScreen(loginUi, onStart = vm::startLogin, onCancel = vm::cancelLogin)
                     } else {
-                        MainShell(vm, me = session!!.loginName)
+                        MainShell(vm, me = session!!.loginName, darkNow = mode == ThemeMode.Dark || (mode == ThemeMode.System && isSystemInDarkTheme()))
                     }
                 }
             }
@@ -71,10 +91,16 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab(val label: String) { Boards("Boards"), Tasks("Aufgaben"), Changes("Änderungen"), Settings("Einstellungen") }
+private enum class Tab(val label: String, @DrawableRes val icon: Int) {
+    Boards("Boards", R.drawable.ic_board),
+    Tasks("Aufgaben", R.drawable.ic_check_circle),
+    Changes("Änderungen", R.drawable.ic_bell),
+    Settings("Einstellungen", R.drawable.ic_gear),
+}
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MainShell(vm: MainViewModel, me: String) {
+private fun MainShell(vm: MainViewModel, me: String, darkNow: Boolean) {
     var tab by rememberSaveable { mutableStateOf(Tab.Tasks) }
     var openBoardId by rememberSaveable { mutableStateOf<Long?>(null) }
     var openBoardTitle by rememberSaveable { mutableStateOf("") }
@@ -87,7 +113,12 @@ private fun MainShell(vm: MainViewModel, me: String) {
     val changeEvents by vm.changeEvents.collectAsStateWithLifecycle()
     val unread by vm.unreadEvents.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val stats by vm.boardStats.collectAsStateWithLifecycle()
+    val allAssignees by vm.assignees.collectAsStateWithLifecycle()
+    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
+    val refreshError by vm.refreshError.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val c = DeckTheme.colors
 
     LaunchedEffect(Unit) {
         vm.events.collect { e ->
@@ -101,73 +132,87 @@ private fun MainShell(vm: MainViewModel, me: String) {
         }
     }
 
-    // Zurück schließt zuerst die Karte, dann das Board.
-    BackHandler(enabled = openCardId != null) { openCardId = null }
+    // Zurück schließt das Board; die Karte schließt das Sheet selbst.
     BackHandler(enabled = openCardId == null && openBoardId != null) { openBoardId = null }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = {
-            if (openBoardId == null && openCardId == null) {
-                NavigationBar {
-                    Tab.entries.forEach {
-                        NavigationBarItem(
-                            selected = tab == it, onClick = { tab = it }, icon = {},
-                            label = { Text(if (it == Tab.Changes && unread > 0) "${it.label} ($unread)" else it.label, maxLines = 1) },
-                            alwaysShowLabel = true,
-                        )
-                    }
-                }
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = {
+            SnackbarHost(snackbar) { data ->
+                Snackbar(
+                    data, shape = RoundedCornerShape(16.dp),
+                    containerColor = MaterialTheme.colorScheme.onBackground, contentColor = MaterialTheme.colorScheme.background,
+                    actionColor = MaterialTheme.colorScheme.background,
+                )
             }
         },
+        bottomBar = { if (openBoardId == null) DeckNavBar(tab, unread > 0) { tab = it } },
     ) { padding ->
         Box(Modifier.padding(padding)) {
             AnimatedContent(
-                targetState = Triple(openCardId, openBoardId, tab),
+                targetState = openBoardId to tab,
                 transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
                 label = "screen",
-            ) { (cardId, boardId, currentTab) ->
-            when {
-                cardId != null -> {
-                    val card by remember(cardId) { vm.card(cardId) }.collectAsStateWithLifecycle(null)
-                    val c = card
-                    val stacks by remember(c?.boardId) { vm.stacks(c?.boardId ?: -1) }.collectAsStateWithLifecycle(emptyList())
-                    LaunchedEffect(cardId) { vm.loadComments(cardId) }
-                    if (c != null) {
-                        CardDetailScreen(
-                            card = c, stacks = stacks, comments = comments,
-                            onBack = { openCardId = null },
-                            onSave = { t, d, due -> vm.updateCard(cardId, t, d, due) },
-                            onMove = { vm.moveCard(cardId, it) },
-                            onTick = { vm.toggleDone(cardId) },
-                            onComment = { vm.addComment(cardId, it) },
+            ) { (boardId, currentTab) ->
+                when {
+                    boardId != null -> {
+                        val stacks by remember(boardId) { vm.stacks(boardId) }.collectAsStateWithLifecycle(emptyList())
+                        val cards by remember(boardId) { vm.boardCards(boardId) }.collectAsStateWithLifecycle(emptyList())
+                        BoardScreen(
+                            title = openBoardTitle, stacks = stacks, cards = cards, assignees = allAssignees, me = me, loading = refreshing,
+                            onBack = { openBoardId = null },
+                            onOpenCard = { openCardId = it },
+                            onCreate = { stackId, t -> vm.createCard(boardId, stackId, t) },
                         )
                     }
-                }
-                boardId != null -> {
-                    val stacks by remember(boardId) { vm.stacks(boardId) }.collectAsStateWithLifecycle(emptyList())
-                    val cards by remember(boardId) { vm.boardCards(boardId) }.collectAsStateWithLifecycle(emptyList())
-                    BoardScreen(
-                        title = openBoardTitle, stacks = stacks, cards = cards,
-                        onBack = { openBoardId = null },
-                        onOpenCard = { openCardId = it },
-                        onTick = { vm.toggleDone(it) },
-                        onCreate = { stackId, t -> vm.createCard(boardId, stackId, t) },
+                    currentTab == Tab.Boards -> BoardsScreen(
+                        boards = boards,
+                        openCounts = stats.associate { it.boardId to it.open },
+                        newCounts = changeEvents.filter { !it.isRead }.groupingBy { it.boardTitle }.eachCount(),
+                        me = me, loading = refreshing, error = refreshError, onRetry = vm::refresh,
+                        onToggleTheme = { vm.updateSettings { it.copy(themeMode = if (darkNow) "Light" else "Dark") } },
+                        onOpen = { openBoardId = it.id; openBoardTitle = it.title },
+                    )
+                    currentTab == Tab.Changes -> ChangesScreen(changeEvents, onOpenCard = { openCardId = it }, onReadAll = vm::markEventsRead)
+                    currentTab == Tab.Settings -> SettingsScreen(settings, account = me, darkNow = darkNow, onChange = vm::updateSettings, onLogout = vm::logout)
+                    else -> TasksScreen(
+                        tasks, me, loading = refreshing, error = refreshError, onRetry = vm::refresh,
+                        onToggle = { vm.togglePerson(it, me) }, onTick = { vm.toggleDone(it) }, onOpen = { openCardId = it },
                     )
                 }
-                currentTab == Tab.Boards -> BoardsScreen(boards, onOpen = { openBoardId = it.id; openBoardTitle = it.title }, onLogout = vm::logout)
-                currentTab == Tab.Changes -> ChangesScreen(changeEvents, onOpenCard = { openCardId = it }, onSeen = vm::markEventsRead)
-                currentTab == Tab.Settings -> SettingsScreen(settings, account = me, onChange = vm::updateSettings, onLogout = vm::logout)
-                else -> TasksScreen(tasks, me, onToggle = { vm.togglePerson(it, me) }, onTick = { vm.toggleDone(it) }, onOpen = { openCardId = it })
-            }
             }
             if (pending > 0) {
                 Text(
                     "$pending Änderung(en) warten auf Synchronisierung",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = DeckTheme.colors.warn,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+                    fontSize = 13.sp, color = c.ink2,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp, start = 20.dp, end = 20.dp)
+                        .clip(RoundedCornerShape(12.dp)).background(c.sunk).padding(horizontal = 14.dp, vertical = 8.dp),
+                )
+            }
+        }
+    }
+
+    // Kartendetail als unteres Blatt (wie im Entwurf), über allem.
+    openCardId?.let { cardId ->
+        val card by remember(cardId) { vm.card(cardId) }.collectAsStateWithLifecycle(null)
+        val current = card
+        val stacks by remember(current?.boardId) { vm.stacks(current?.boardId ?: -1) }.collectAsStateWithLifecycle(emptyList())
+        LaunchedEffect(cardId) { vm.loadComments(cardId) }
+        if (current != null) {
+            ModalBottomSheet(
+                onDismissRequest = { openCardId = null },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = MaterialTheme.colorScheme.background,
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            ) {
+                CardDetailContent(
+                    card = current, stacks = stacks, people = allAssignees.filter { it.cardId == cardId }, comments = comments,
+                    onClose = { openCardId = null },
+                    onSave = { t, d, due -> vm.updateCard(cardId, t, d, due) },
+                    onMove = { vm.moveCard(cardId, it) },
+                    onTick = { vm.toggleDone(cardId); openCardId = null },
+                    onComment = { vm.addComment(cardId, it) },
                 )
             }
         }
@@ -181,5 +226,36 @@ private fun MainShell(vm: MainViewModel, me: String) {
             confirmButton = { TextButton(onClick = { vm.createDoneStackAndMark(ask.boardId, ask.cardId); askDoneStack = null }) { Text("Anlegen") } },
             dismissButton = { TextButton(onClick = { askDoneStack = null }) { Text("Abbrechen") } },
         )
+    }
+}
+
+/** Untere Leiste wie im Entwurf: Fläche mit 28-dp-Ecken oben, Symbol über Wort, Akzent für die aktive Seite, Punkt bei Neuem. */
+@Composable
+private fun DeckNavBar(selected: Tab, hasUnread: Boolean, onSelect: (Tab) -> Unit) {
+    val c = DeckTheme.colors
+    val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    Row(
+        Modifier.fillMaxWidth().shadow(8.dp, shape).clip(shape).background(MaterialTheme.colorScheme.surface)
+            .navigationBarsPadding().height(80.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Tab.entries.forEach { t ->
+            val on = t == selected
+            val tint = if (on) MaterialTheme.colorScheme.primary else c.ink2
+            Column(
+                Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(16.dp)).clickable { onSelect(t) },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+            ) {
+                Box {
+                    DeckIcon(t.icon, tint = tint)
+                    if (t == Tab.Changes && hasUnread) {
+                        Box(
+                            Modifier.align(Alignment.TopEnd).padding(start = 0.dp).size(9.dp).clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary),
+                        )
+                    }
+                }
+                Text(t.label, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            }
+        }
     }
 }

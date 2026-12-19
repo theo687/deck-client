@@ -1,6 +1,7 @@
 package de.theo687.deck.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -10,96 +11,116 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+
+/** Alle Farb-Tokens einer Palette (wie die CSS-Variablen im UI-Entwurf). */
+@Immutable
+data class Tokens(
+    val head: Color, val headInk: Color, val bg: Color, val surface: Color, val sunk: Color, val line: Color,
+    val ink: Color, val ink2: Color, val accent: Color, val accentInk: Color, val accentSoft: Color,
+    val ok: Color, val warn: Color, val err: Color,
+)
+
+fun baseTokens(dark: Boolean): Tokens = if (dark) {
+    GraphiteDark.run { Tokens(Head, HeadInk, Bg, Surface, Sunk, Line, Ink, Ink2, Accent, AccentInk, AccentSoft, Ok, Warn, Err) }
+} else {
+    GraphiteLight.run { Tokens(Head, HeadInk, Bg, Surface, Sunk, Line, Ink, Ink2, Accent, AccentInk, AccentSoft, Ok, Warn, Err) }
+}
+
+/** Frei einstellbare Tokens (Schlüssel wie im Entwurf) und ihre Beschriftung. */
+val editableTokens = listOf(
+    "head" to "Kopfzeile", "bg" to "Hintergrund", "surface" to "Karten",
+    "ink" to "Text", "ink2" to "Zweittext", "accent" to "Akzent",
+)
+
+fun parseHex(hex: String): Color? {
+    val h = hex.trim().removePrefix("#")
+    if (h.length != 6) return null
+    return h.toLongOrNull(16)?.let { Color(0xFF000000 or it) }
+}
+
+fun Color.toHex(): String {
+    fun c(v: Float) = (v * 255f + 0.5f).toInt().coerceIn(0, 255).toString(16).padStart(2, '0')
+    return "#" + c(red) + c(green) + c(blue)
+}
+
+fun contrastRatio(a: Color, b: Color): Float {
+    val l1 = maxOf(a.luminance(), b.luminance())
+    val l2 = minOf(a.luminance(), b.luminance())
+    return (l1 + 0.05f) / (l2 + 0.05f)
+}
+
+private fun readableOn(bg: Color, a: Color, b: Color) = if (contrastRatio(bg, a) >= contrastRatio(bg, b)) a else b
+
+/** Wendet Nutzer-Farben an; abgeleitete Töne (Schrift auf Akzent, Linien, weicher Akzent) passen sich an. */
+fun applyOverrides(base: Tokens, overrides: Map<String, String>, dark: Boolean): Tokens {
+    fun o(k: String) = overrides[k]?.let(::parseHex)
+    var t = base
+    o("head")?.let { t = t.copy(head = it, headInk = readableOn(it, Color(0xFFEDEDEE), Color(0xFF161617))) }
+    o("bg")?.let { t = t.copy(bg = it, sunk = lerp(it, if (dark) Color.Black else t.ink, if (dark) 0.3f else 0.06f), line = lerp(it, t.ink, 0.12f)) }
+    o("surface")?.let { t = t.copy(surface = it) }
+    o("ink")?.let { t = t.copy(ink = it) }
+    o("ink2")?.let { t = t.copy(ink2 = it) }
+    o("accent")?.let { t = t.copy(accent = it, accentInk = readableOn(it, Color(0xFF111111), Color.White), accentSoft = lerp(t.bg, it, 0.2f)) }
+    return t
+}
 
 /** Tokens, die Material 3 nicht kennt (Kopfzeile, Zweittext, Status, weicher Akzent). */
 @Immutable
 data class DeckColors(
-    val head: Color,
-    val headInk: Color,
-    val sunk: Color,
-    val line: Color,
-    val ink2: Color,
-    val accentSoft: Color,
-    val ok: Color,
-    val warn: Color,
-    val err: Color,
+    val head: Color, val headInk: Color, val sunk: Color, val line: Color, val ink2: Color,
+    val accentInk: Color, val accentSoft: Color, val ok: Color, val warn: Color, val err: Color,
 )
 
-private val DarkDeckColors = DeckColors(
-    head = GraphiteDark.Head, headInk = GraphiteDark.HeadInk, sunk = GraphiteDark.Sunk,
-    line = GraphiteDark.Line, ink2 = GraphiteDark.Ink2, accentSoft = GraphiteDark.AccentSoft,
-    ok = GraphiteDark.Ok, warn = GraphiteDark.Warn, err = GraphiteDark.Err,
-)
+private fun Tokens.toDeckColors() = DeckColors(head, headInk, sunk, line, ink2, accentInk, accentSoft, ok, warn, err)
 
-private val LightDeckColors = DeckColors(
-    head = GraphiteLight.Head, headInk = GraphiteLight.HeadInk, sunk = GraphiteLight.Sunk,
-    line = GraphiteLight.Line, ink2 = GraphiteLight.Ink2, accentSoft = GraphiteLight.AccentSoft,
-    ok = GraphiteLight.Ok, warn = GraphiteLight.Warn, err = GraphiteLight.Err,
-)
+private fun Tokens.toScheme(dark: Boolean) = if (dark) {
+    darkColorScheme(
+        primary = accent, onPrimary = accentInk, primaryContainer = accentSoft, onPrimaryContainer = accent,
+        secondary = ink2, onSecondary = bg, background = bg, onBackground = ink,
+        surface = surface, onSurface = ink, surfaceVariant = sunk, onSurfaceVariant = ink2,
+        surfaceContainer = surface, surfaceContainerHigh = surface, surfaceContainerHighest = sunk,
+        inverseSurface = ink, inverseOnSurface = bg, inversePrimary = bg,
+        outline = line, outlineVariant = line, error = err, onError = bg,
+    )
+} else {
+    lightColorScheme(
+        primary = accent, onPrimary = accentInk, primaryContainer = accentSoft, onPrimaryContainer = accent,
+        secondary = ink2, onSecondary = surface, background = bg, onBackground = ink,
+        surface = surface, onSurface = ink, surfaceVariant = sunk, onSurfaceVariant = ink2,
+        surfaceContainer = surface, surfaceContainerHigh = surface, surfaceContainerHighest = sunk,
+        inverseSurface = ink, inverseOnSurface = bg, inversePrimary = bg,
+        outline = line, outlineVariant = line, error = err, onError = surface,
+    )
+}
 
-private val DarkScheme = darkColorScheme(
-    primary = GraphiteDark.Accent,
-    onPrimary = GraphiteDark.AccentInk,
-    primaryContainer = GraphiteDark.AccentSoft,
-    onPrimaryContainer = GraphiteDark.Accent,
-    secondary = GraphiteDark.Ink2,
-    onSecondary = GraphiteDark.Bg,
-    background = GraphiteDark.Bg,
-    onBackground = GraphiteDark.Ink,
-    surface = GraphiteDark.Surface,
-    onSurface = GraphiteDark.Ink,
-    surfaceVariant = GraphiteDark.Sunk,
-    onSurfaceVariant = GraphiteDark.Ink2,
-    outline = GraphiteDark.Line,
-    outlineVariant = GraphiteDark.Line,
-    error = GraphiteDark.Err,
-    onError = GraphiteDark.Bg,
-)
-
-private val LightScheme = lightColorScheme(
-    primary = GraphiteLight.Accent,
-    onPrimary = GraphiteLight.AccentInk,
-    primaryContainer = GraphiteLight.AccentSoft,
-    onPrimaryContainer = GraphiteLight.Accent,
-    secondary = GraphiteLight.Ink2,
-    onSecondary = GraphiteLight.Surface,
-    background = GraphiteLight.Bg,
-    onBackground = GraphiteLight.Ink,
-    surface = GraphiteLight.Surface,
-    onSurface = GraphiteLight.Ink,
-    surfaceVariant = GraphiteLight.Sunk,
-    onSurfaceVariant = GraphiteLight.Ink2,
-    outline = GraphiteLight.Line,
-    outlineVariant = GraphiteLight.Line,
-    error = GraphiteLight.Err,
-    onError = GraphiteLight.Surface,
-)
-
+/** Eckenradien aus dem Entwurf: Karten 20, Buttons und Felder 16, kleine Elemente 12. */
 private val DeckShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
-private val LocalDeckColors = staticCompositionLocalOf { DarkDeckColors }
+private val LocalDeckColors = staticCompositionLocalOf { baseTokens(true).toDeckColors() }
 
 object DeckTheme {
     val colors: DeckColors
         @Composable @ReadOnlyComposable get() = LocalDeckColors.current
 }
 
-/**
- * Dunkelmodus zuerst: Standard ist [ThemeMode.Dark]. Das System-Theme kann in den Einstellungen
- * (spätere Meilensteine) gewählt werden. Kein Dynamic Color, die Palette ist bewusst fest.
- */
+/** Dunkelmodus zuerst: Standard ist [ThemeMode.Dark]. Kein Dynamic Color, die Palette ist bewusst fest. */
 enum class ThemeMode { Dark, Light, System }
 
 @Composable
 fun DeckTheme(
     mode: ThemeMode = ThemeMode.Dark,
+    overridesDark: Map<String, String> = emptyMap(),
+    overridesLight: Map<String, String> = emptyMap(),
     content: @Composable () -> Unit,
 ) {
     val dark = when (mode) {
@@ -107,12 +128,8 @@ fun DeckTheme(
         ThemeMode.Light -> false
         ThemeMode.System -> isSystemInDarkTheme()
     }
-    CompositionLocalProvider(LocalDeckColors provides if (dark) DarkDeckColors else LightDeckColors) {
-        MaterialTheme(
-            colorScheme = if (dark) DarkScheme else LightScheme,
-            typography = DeckTypography,
-            shapes = DeckShapes,
-            content = content,
-        )
+    val tokens = applyOverrides(baseTokens(dark), if (dark) overridesDark else overridesLight, dark)
+    CompositionLocalProvider(LocalDeckColors provides tokens.toDeckColors()) {
+        MaterialTheme(colorScheme = tokens.toScheme(dark), typography = DeckTypography, shapes = DeckShapes, content = content)
     }
 }

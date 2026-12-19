@@ -17,6 +17,7 @@ data class TaskItem(
     val cardId: Long,
     val title: String,
     val boardTitle: String,
+    val boardColor: String?,
     val stackTitle: String,
     val dueEpochDay: Long?,
     val people: List<Person>,
@@ -55,7 +56,7 @@ fun buildTasks(
             due < today + 7 -> TaskGroup.ThisWeek
             else -> TaskGroup.Later
         }
-        TaskItem(row.cardId, row.title, row.boardTitle, row.stackTitle, due, people, group == TaskGroup.Done, group)
+        TaskItem(row.cardId, row.title, row.boardTitle, row.boardColor, row.stackTitle, due, people, group == TaskGroup.Done, group)
     }
     return TaskGroup.entries.associateWith { g -> items.filter { it.group == g } }.filterValues { it.isNotEmpty() }
 }

@@ -22,6 +22,9 @@ data class CardEntity(
     val dueEpochDay: Long?,
     val position: Int,
     val done: Boolean,
+    /** Label-Titel, getrennt durch \u001f. */
+    val labels: String = "",
+    val commentsCount: Int = 0,
 )
 
 @Entity(tableName = "card_assignees", primaryKeys = ["cardId", "uid"], indices = [Index("uid")])
