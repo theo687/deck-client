@@ -9,7 +9,10 @@ import de.theo687.deck.data.ToggleResult
 import de.theo687.deck.widget.DeckTasksWidget
 import de.theo687.deck.data.local.CardEntity
 import de.theo687.deck.data.local.StackEntity
+import de.theo687.deck.data.remote.BoardDetailDto
 import de.theo687.deck.data.remote.CommentDto
+import de.theo687.deck.data.remote.LabelDto
+import de.theo687.deck.data.remote.UserDto
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -186,6 +189,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun createCard(boardId: Long, stackId: Long, title: String) = online("Karte konnte nicht angelegt werden (offline?)") {
         it.createCard(boardId, stackId, title)
     }
+
+    /** Labels und Mitglieder des geöffneten Boards (für die Auswahl im Kartendetail). */
+    val boardDetail = MutableStateFlow<BoardDetailDto?>(null)
+
+    fun loadBoardDetail(boardId: Long) {
+        val repo = repository.value ?: return
+        viewModelScope.launch {
+            boardDetail.value = null
+            boardDetail.value = runCatching { repo.boardDetail(boardId) }.getOrNull()
+        }
+    }
+
+    fun setLabel(card: CardEntity, label: LabelDto, on: Boolean) = online("Label konnte nicht geändert werden (offline?)") { it.setLabel(card, label, on) }
+
+    fun setAssignee(card: CardEntity, user: UserDto, on: Boolean) = online("Zuständigkeit konnte nicht geändert werden (offline?)") { it.setAssignee(card, user, on) }
 
     fun loadComments(cardId: Long) {
         val repo = repository.value ?: return

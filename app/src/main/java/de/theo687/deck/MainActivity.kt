@@ -199,6 +199,8 @@ private fun MainShell(vm: MainViewModel, me: String, darkNow: Boolean) {
         val current = card
         val stacks by remember(current?.boardId) { vm.stacks(current?.boardId ?: -1) }.collectAsStateWithLifecycle(emptyList())
         LaunchedEffect(cardId) { vm.loadComments(cardId) }
+        val detail by vm.boardDetail.collectAsStateWithLifecycle()
+        LaunchedEffect(current?.boardId) { current?.boardId?.let { vm.loadBoardDetail(it) } }
         if (current != null) {
             ModalBottomSheet(
                 onDismissRequest = { openCardId = null },
@@ -208,6 +210,7 @@ private fun MainShell(vm: MainViewModel, me: String, darkNow: Boolean) {
             ) {
                 CardDetailContent(
                     card = current, stacks = stacks, people = allAssignees.filter { it.cardId == cardId }, comments = comments,
+                    boardDetail = detail, onToggleLabel = { l, on -> vm.setLabel(current, l, on) }, onToggleAssignee = { u, on -> vm.setAssignee(current, u, on) },
                     onClose = { openCardId = null },
                     onSave = { t, d, due -> vm.updateCard(cardId, t, d, due) },
                     onMove = { vm.moveCard(cardId, it) },

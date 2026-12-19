@@ -13,7 +13,10 @@ import de.theo687.deck.data.local.DeckDao
 import de.theo687.deck.data.local.PendingOp
 import de.theo687.deck.data.local.PrevStackEntity
 import de.theo687.deck.data.local.StackEntity
+import de.theo687.deck.data.remote.BoardDetailDto
 import de.theo687.deck.data.remote.CommentDto
+import de.theo687.deck.data.remote.LabelDto
+import de.theo687.deck.data.remote.UserDto
 import de.theo687.deck.data.remote.DeckApi
 import de.theo687.deck.data.remote.DeckApiException
 import de.theo687.deck.ui.tasks.isDoneStack
@@ -160,6 +163,22 @@ class DeckRepository(
         val order = (dao.stacks(boardId).maxOfOrNull { it.position } ?: 0) + 1
         api.createStack(boardId, "Erledigt", order)
         refresh()
+    }
+
+    suspend fun boardDetail(boardId: Long): BoardDetailDto = api.board(boardId)
+
+    /** Setzt oder entfernt ein Label auf dem Server und spiegelt es sofort in den Cache. */
+    suspend fun setLabel(card: CardEntity, label: LabelDto, on: Boolean) {
+        api.setLabel(card.boardId, card.stackId, card.id, label.id, on)
+        val titles = card.labels.split('\u001f').filter { it.isNotBlank() }.toMutableList()
+        if (on) { if (label.title !in titles) titles += label.title } else titles.remove(label.title)
+        dao.setCardLabels(card.id, titles.joinToString("\u001f"))
+    }
+
+    suspend fun setAssignee(card: CardEntity, user: UserDto, on: Boolean) {
+        api.setAssignee(card.boardId, card.stackId, card.id, user.uid, on)
+        if (on) dao.insertAssignees(listOf(CardAssigneeEntity(card.id, user.uid, user.displayname ?: user.uid)))
+        else dao.deleteAssignee(card.id, user.uid)
     }
 
     suspend fun comments(cardId: Long): List<CommentDto> = api.comments(cardId)
