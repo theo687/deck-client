@@ -1,0 +1,60 @@
+package de.theo687.deck.ui.tasks
+
+import de.theo687.deck.data.local.CardAssigneeEntity
+import de.theo687.deck.data.local.TaskRow
+
+data class Person(val uid: String, val name: String)
+
+enum class TaskGroup(val label: String) {
+    Overdue("Überfällig"),
+    ThisWeek("Diese Woche"),
+    Later("Später"),
+    NoDate("Ohne Datum"),
+    Done("Erledigt"),
+}
+
+data class TaskItem(
+    val cardId: Long,
+    val title: String,
+    val boardTitle: String,
+    val stackTitle: String,
+    val dueEpochDay: Long?,
+    val people: List<Person>,
+    val group: TaskGroup,
+)
+
+private val doneStackNames = setOf("erledigt", "done", "fertig")
+
+fun isDoneStack(title: String) = title.trim().lowercase() in doneStackNames
+
+/** Alle Personen, die in den Karten vorkommen (für die Filter-Chips), „ich“ zuerst. */
+fun allPeople(assignees: List<CardAssigneeEntity>, meUid: String): List<Person> =
+    assignees.map { Person(it.uid, it.displayName) }.distinctBy { it.uid }
+        .sortedWith(compareBy({ it.uid != meUid }, { it.name.lowercase() }))
+
+/**
+ * Baut die Aufgabenliste: nur Karten, die mindestens einer der [selected] Personen zugewiesen sind,
+ * gruppiert nach Frist relativ zu [today] (Epoch-Tag). Reihenfolge der Gruppen = Reihenfolge von [TaskGroup].
+ */
+fun buildTasks(
+    rows: List<TaskRow>,
+    assignees: List<CardAssigneeEntity>,
+    selected: Set<String>,
+    today: Long,
+): Map<TaskGroup, List<TaskItem>> {
+    val byCard = assignees.groupBy { it.cardId }
+    val items = rows.mapNotNull { row ->
+        val people = byCard[row.cardId].orEmpty().map { Person(it.uid, it.displayName) }
+        if (people.none { it.uid in selected }) return@mapNotNull null
+        val due = row.dueEpochDay
+        val group = when {
+            isDoneStack(row.stackTitle) -> TaskGroup.Done
+            due == null -> TaskGroup.NoDate
+            due < today -> TaskGroup.Overdue
+            due < today + 7 -> TaskGroup.ThisWeek
+            else -> TaskGroup.Later
+        }
+        TaskItem(row.cardId, row.title, row.boardTitle, row.stackTitle, due, people, group)
+    }
+    return TaskGroup.entries.associateWith { g -> items.filter { it.group == g } }.filterValues { it.isNotEmpty() }
+}
