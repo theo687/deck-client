@@ -106,6 +106,9 @@ fun SettingsScreen(
 
             ColorEditor(state, darkNow, onChange)
 
+            HorizontalDivider(color = c.line, modifier = Modifier.padding(top = 14.dp))
+            UpdateSection()
+            HorizontalDivider(color = c.line, modifier = Modifier.padding(top = 14.dp))
             SettingRow("Akku") {}
             Text(
                 "Samsung (One UI) verzögert Hintergrundjobs gern. Nimm die App von der Akku-Optimierung aus, damit Benachrichtigungen pünktlich kommen.",

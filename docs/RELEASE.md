@@ -40,3 +40,7 @@ Die signierte APK hängt danach am GitHub-Release und lässt sich auf dem Handy 
 Dieselben Werte als Umgebungsvariablen (`DECK_KEYSTORE_FILE`, `DECK_KEYSTORE_PASSWORD`, `DECK_KEY_ALIAS`, `DECK_KEY_PASSWORD`) setzen und `gradlew.bat assembleRelease` ausführen.
 
 Hinweis: Die Application-ID `de.theo687.deck` bitte vor dem ersten verteilten Release endgültig festlegen, sie lässt sich danach nicht mehr ändern.
+
+## Automatisches Update in der App
+
+Die App sucht beim Start (höchstens alle 12 Stunden) und unter Einstellungen → App-Update nach einem neueren GitHub-Release mit APK. Version und `versionCode` setzt der Release-Workflow aus dem Tag (`v0.2.0` → 0.2.0), daher immer mit einem neuen, höheren Tag veröffentlichen und denselben Keystore verwenden, sonst lehnt Android das Update ab. Beim ersten Mal fragt Android nach der Erlaubnis „Unbekannte Apps installieren“; die Installation selbst bestätigst du immer. Debug-Builds sind ausgenommen. Betas werden nur angeboten, wenn bereits eine Beta installiert ist.

@@ -57,6 +57,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.theo687.deck.data.update.UpdateCheck
+import de.theo687.deck.data.update.Updater
 import de.theo687.deck.ui.boards.BoardScreen
 import de.theo687.deck.ui.boards.BoardsScreen
 import de.theo687.deck.ui.boards.CardDetailContent
@@ -65,6 +67,7 @@ import de.theo687.deck.ui.common.DeckIcon
 import de.theo687.deck.ui.login.LoginScreen
 import de.theo687.deck.ui.settings.NotificationPermissionPrompt
 import de.theo687.deck.ui.settings.SettingsScreen
+import de.theo687.deck.ui.settings.checkForUpdate
 import de.theo687.deck.ui.tasks.TasksScreen
 import de.theo687.deck.ui.theme.DeckTheme
 import de.theo687.deck.ui.theme.ThemeMode
@@ -128,6 +131,19 @@ private fun MainShell(vm: MainViewModel, me: String, darkNow: Boolean) {
         onAsked = { deckApp.meta.edit().putBoolean("notif_permission_asked", true).apply() },
         onResult = { granted -> vm.updateSettings { it.copy(notificationsEnabled = granted) } },
     )
+
+    // Beim Start höchstens alle 12 Stunden still nach einem Update suchen und per Hinweis anbieten.
+    LaunchedEffect(Unit) {
+        val last = deckApp.meta.getLong("update_last_check", 0L)
+        if (Updater.isSupported(deckApp) && System.currentTimeMillis() - last > 12 * 3600_000L) {
+            val result = runCatching { checkForUpdate(deckApp) }.getOrNull()
+            if (result != null) deckApp.meta.edit().putLong("update_last_check", System.currentTimeMillis()).apply()
+            if (result is UpdateCheck.Available) {
+                val r = snackbar.showSnackbar("Update ${result.info.version} verfügbar", actionLabel = "Ansehen", duration = SnackbarDuration.Long)
+                if (r == SnackbarResult.ActionPerformed) tab = Tab.Settings
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         vm.events.collect { e ->
