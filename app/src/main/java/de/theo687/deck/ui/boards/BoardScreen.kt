@@ -61,6 +61,7 @@ import de.theo687.deck.ui.common.HeaderPill
 import de.theo687.deck.ui.common.HeaderScaffold
 import de.theo687.deck.ui.common.IconBtn
 import de.theo687.deck.ui.common.LabelPill
+import de.theo687.deck.ui.common.RefreshBox
 import de.theo687.deck.ui.common.Skeletons
 import de.theo687.deck.ui.common.StateBlock
 import de.theo687.deck.ui.common.formatDay
@@ -81,6 +82,7 @@ fun BoardScreen(
     assignees: List<CardAssigneeEntity>,
     me: String,
     loading: Boolean,
+    onRefresh: () -> Unit,
     onBack: () -> Unit,
     onShift: (cardId: Long, delta: Int) -> Unit,
     onMove: (cardId: Long, stackId: Long) -> Unit,
@@ -163,7 +165,7 @@ fun BoardScreen(
                         if (list.isEmpty()) {
                             StateBlock(R.drawable.ic_clip, "Hier ist es ruhig", "Tippe auf das Plus, um die erste Karte anzulegen.")
                         }
-                        LazyColumn(Modifier.fillMaxSize(), state = lists.getValue(stack.id), contentPadding = PaddingValues(bottom = 140.dp)) {
+                        RefreshBox(loading, onRefresh) { LazyColumn(Modifier.fillMaxSize(), state = lists.getValue(stack.id), contentPadding = PaddingValues(bottom = 140.dp)) {
                             items(list, key = { it.id }) { card ->
                                 BoardCard(
                                     card, byCard[card.id].orEmpty(), today, Modifier.animateItem(), onOpen = { onOpenCard(card.id) },
@@ -171,7 +173,7 @@ fun BoardScreen(
                                     onShift = { onShift(card.id, it) }, onMove = { onMove(card.id, it) },
                                 )
                             }
-                        }
+                        } }
                     }
                 }
             }

@@ -185,7 +185,7 @@ private fun MainShell(vm: MainViewModel, me: String, darkNow: Boolean) {
                         val stacks by remember(boardId) { vm.stacks(boardId) }.collectAsStateWithLifecycle(emptyList())
                         val cards by remember(boardId) { vm.boardCards(boardId) }.collectAsStateWithLifecycle(emptyList())
                         BoardScreen(
-                            title = openBoardTitle, stacks = stacks, cards = cards, assignees = allAssignees, me = me, loading = refreshing,
+                            title = openBoardTitle, stacks = stacks, cards = cards, assignees = allAssignees, me = me, loading = refreshing, onRefresh = vm::refresh,
                             onBack = { openBoardId = null },
                             onShift = vm::shiftCard, onMove = vm::moveCard,
                             onOpenCard = { openCardId = it },
@@ -200,7 +200,7 @@ private fun MainShell(vm: MainViewModel, me: String, darkNow: Boolean) {
                         onToggleTheme = { vm.updateSettings { it.copy(themeMode = if (darkNow) "Light" else "Dark") } },
                         onOpen = { openBoardId = it.id; openBoardTitle = it.title },
                     )
-                    currentTab == Tab.Changes -> ChangesScreen(changeEvents, onOpenCard = { openCardId = it }, onReadAll = vm::markEventsRead)
+                    currentTab == Tab.Changes -> ChangesScreen(changeEvents, refreshing = refreshing, onRefresh = vm::refresh, onOpenCard = { openCardId = it }, onReadAll = vm::markEventsRead)
                     currentTab == Tab.Settings -> SettingsScreen(settings, account = me, darkNow = darkNow, onChange = vm::updateSettings, onLogout = vm::logout)
                     else -> TasksScreen(
                         tasks, me, loading = refreshing, error = refreshError, onRetry = vm::refresh,

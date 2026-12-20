@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.theo687.deck.R
 import de.theo687.deck.data.local.BoardEntity
+import de.theo687.deck.ui.common.RefreshBox
 import de.theo687.deck.ui.common.Avatar
 import de.theo687.deck.ui.common.DeckCard
 import de.theo687.deck.ui.common.HeaderScaffold
@@ -61,7 +62,7 @@ fun BoardsScreen(
             boards.isEmpty() && loading -> Skeletons()
             boards.isEmpty() && error != null -> StateBlock(R.drawable.ic_wifi, "Keine Verbindung", "Dein Server antwortet nicht. Deine zuletzt geladenen Boards bleiben lesbar.", "Erneut versuchen" to onRetry)
             boards.isEmpty() -> StateBlock(R.drawable.ic_board, "Noch keine Boards", "Lege in Nextcloud Deck ein Board an. Es erscheint hier automatisch.")
-            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 24.dp)) {
+            else -> RefreshBox(loading, onRetry) { LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 24.dp)) {
                 item { Text("Tippe ein Board, um seine Karten zu sehen.", color = c.ink2, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp, bottom = 16.dp)) }
                 items(boards, key = { it.id }) { b ->
                     val open = openCounts[b.id] ?: 0
@@ -82,7 +83,7 @@ fun BoardsScreen(
                         }
                     }
                 }
-            }
+            } }
         }
     }
 }

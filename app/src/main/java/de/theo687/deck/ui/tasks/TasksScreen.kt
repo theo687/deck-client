@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.theo687.deck.R
 import de.theo687.deck.TasksUi
+import de.theo687.deck.ui.common.RefreshBox
 import de.theo687.deck.ui.common.Avatar
 import de.theo687.deck.ui.common.DeckCard
 import de.theo687.deck.ui.common.DeckIcon
@@ -111,7 +112,7 @@ fun TasksScreen(
             ui.groups.isEmpty() && loading -> Skeletons()
             ui.groups.isEmpty() && error != null -> StateBlock(R.drawable.ic_wifi, "Keine Verbindung", "Dein Server antwortet nicht. Deine zuletzt geladenen Aufgaben bleiben lesbar.", "Erneut versuchen" to onRetry)
             ui.groups.isEmpty() -> StateBlock(R.drawable.ic_check_circle, "Nichts zugewiesen", "Für die gewählten Personen gibt es in deinen Boards keine Aufgaben.")
-            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 24.dp)) {
+            else -> RefreshBox(loading, onRetry) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 24.dp)) {
                 if (open.isEmpty()) item("all-done") { StateBlock(R.drawable.ic_check_circle, "Alles erledigt") }
                 var first = true
                 ui.groups.forEach { (group, list) ->
@@ -123,7 +124,7 @@ fun TasksScreen(
                         TaskRow(t, today, showPeople = ui.selected.size > 1, modifier = Modifier.animateItem(), onTick = { onTick(t.cardId) }, onOpen = { onOpen(t.cardId) })
                     }
                 }
-            }
+            } }
         }
     }
 }
