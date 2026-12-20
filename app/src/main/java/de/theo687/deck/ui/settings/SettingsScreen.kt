@@ -65,17 +65,22 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val c = DeckTheme.colors
+    val canPost = rememberCanPostNotifications()
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        onChange { it.copy(notificationsEnabled = granted) }
+        if (granted) onChange { it.copy(notificationsEnabled = true) }
+        // Abgelehnt: Android zeigt die Abfrage nach wiederholter Ablehnung nicht mehr, dann hilft nur die System-Einstellung.
+        else openAppNotificationSettings(context)
     }
 
     HeaderScaffold(title = "Einstellungen", actions = { Avatar(initials(account), container = c.headInk.copy(alpha = 0.14f), content = c.headInk) }) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
             SettingRow("Konto", first = true) { Text(account, color = c.ink2, fontWeight = FontWeight.Bold) }
-            SettingRow("Hinweise bei Änderungen", sub = "Zuweisungen, verschobene Karten, Fristen") {
-                Switch(state.notificationsEnabled, { on ->
-                    if (on && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    else onChange { it.copy(notificationsEnabled = on) }
+            SettingRow("Hinweise bei Änderungen", sub = if (canPost) "Zuweisungen, verschobene Karten, Fristen" else "Android blockiert Benachrichtigungen – zum Erlauben antippen") {
+                Switch(state.notificationsEnabled && canPost, { on ->
+                    if (on && !canPost) {
+                        if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        else openAppNotificationSettings(context)
+                    } else onChange { it.copy(notificationsEnabled = on) }
                 })
             }
             SettingRow("Hintergrund-Abgleich", sub = "Prüft regelmäßig auf Änderungen") {
@@ -101,6 +106,9 @@ fun SettingsScreen(
 
             ColorEditor(state, darkNow, onChange)
 
+            HorizontalDivider(color = c.line, modifier = Modifier.padding(top = 14.dp))
+            UpdateSection()
+            HorizontalDivider(color = c.line, modifier = Modifier.padding(top = 14.dp))
             SettingRow("Akku") {}
             Text(
                 "Samsung (One UI) verzögert Hintergrundjobs gern. Nimm die App von der Akku-Optimierung aus, damit Benachrichtigungen pünktlich kommen.",
