@@ -31,6 +31,16 @@ jobs:
             echo "::error::Secret DECK_KEYSTORE_BASE64 fehlt. Anleitung: docs/RELEASE.md"
             exit 1
           fi
+      - name: Version aus Tag ableiten
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          # versionCode: Major*1000000 + Minor*10000 + Patch*100 + Beta-Nr. (Vollversion = 99), damit Beta < Release
+          BASE="${VERSION%%-*}"
+          IFS=. read -r MAJ MIN PAT <<< "$BASE"
+          PRE=99
+          case "$VERSION" in *-*) PRE=$(echo "${VERSION#*-}" | grep -oE '[0-9]+$' || echo 0); [ "$PRE" -gt 98 ] && PRE=98 ;; esac
+          echo "DECK_VERSION_NAME=$VERSION" >> "$GITHUB_ENV"
+          echo "DECK_VERSION_CODE=$((MAJ*1000000 + MIN*10000 + ${PAT:-0}*100 + PRE))" >> "$GITHUB_ENV"
       - name: Release-APK bauen
         env:
           DECK_KEYSTORE_PASSWORD: ${{ secrets.DECK_KEYSTORE_PASSWORD }}
