@@ -2,6 +2,13 @@ package de.theo687.deck.widget
 
 import android.content.Context
 import android.content.res.Configuration
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
@@ -12,6 +19,8 @@ import de.theo687.deck.DeckApp
 import de.theo687.deck.ui.theme.Tokens
 import de.theo687.deck.ui.theme.baseTokens
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 
 internal fun color(c: Color) = ColorProvider(c)
 
@@ -40,7 +49,23 @@ internal fun undoCandidate(app: DeckApp): Long? {
     return id.takeIf { it > 0 && System.currentTimeMillis() - at < UNDO_MS + 1500 }
 }
 
+private val widgetRevision = MutableStateFlow(0)
+
+/**
+ * Daten eines Widgets innerhalb von `provideContent`. Glance startet `provideGlance` bei einer laufenden Sitzung
+ * nicht neu; was davor geladen wurde, bliebe also stehen. Jede neue Revision lädt deshalb in der Composition nach.
+ */
+@Composable
+internal fun <T> liveWidgetData(initial: T, load: suspend () -> T): T {
+    val revision by widgetRevision.collectAsState()
+    var data by remember { mutableStateOf(initial) }
+    LaunchedEffect(revision) { data = load() }
+    return data
+}
+
+/** Alle Widgets neu laden. Nach jeder Änderung an Daten, Einstellungen oder Board-Auswahl aufrufen. */
 internal suspend fun updateWidgets(context: Context) {
+    widgetRevision.update { it + 1 }
     DeckTasksWidget().updateAll(context)
     DeckBoardWidget().updateAll(context)
 }

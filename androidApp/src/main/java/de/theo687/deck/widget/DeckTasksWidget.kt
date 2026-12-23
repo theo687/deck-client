@@ -65,10 +65,16 @@ class DeckTasksWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as DeckApp
+        val initial = state(context, app)
+        provideContent {
+            val s = liveWidgetData(initial) { state(context, app) }
+            WidgetContent(s.tokens, s.data, signedIn = s.data != null)
+        }
+    }
+
+    private suspend fun state(context: Context, app: DeckApp): TasksState {
         val me = app.credentialStore.load()?.loginName
-        val data = if (me == null) null else load(app, me)
-        val t = widgetTokens(context)
-        provideContent { WidgetContent(t, data, signedIn = me != null) }
+        return TasksState(widgetTokens(context), if (me == null) null else load(app, me))
     }
 
     private suspend fun load(app: DeckApp, me: String): TasksData {
@@ -85,6 +91,8 @@ class DeckTasksWidget : GlanceAppWidget() {
         return TasksData(list, undo?.cardId, today)
     }
 }
+
+private data class TasksState(val tokens: Tokens, val data: TasksData?)
 
 private data class TasksData(val items: List<TaskItem>, val undoId: Long?, val today: Long)
 

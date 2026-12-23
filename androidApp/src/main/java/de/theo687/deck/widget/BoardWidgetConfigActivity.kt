@@ -26,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.appwidget.GlanceAppWidgetManager
 import de.theo687.deck.DeckApp
 import de.theo687.deck.ui.common.boardColor
 import de.theo687.deck.ui.theme.DeckTheme
@@ -60,7 +59,7 @@ class BoardWidgetConfigActivity : ComponentActivity() {
                                     .clickable {
                                         app.meta.edit().putLong(boardPrefKey(widgetId), b.id).apply()
                                         scope.launch {
-                                            DeckBoardWidget().update(this@BoardWidgetConfigActivity, GlanceAppWidgetManager(this@BoardWidgetConfigActivity).getGlanceIdBy(widgetId))
+                                            updateWidgets(applicationContext)
                                             setResult(Activity.RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
                                             finish()
                                         }

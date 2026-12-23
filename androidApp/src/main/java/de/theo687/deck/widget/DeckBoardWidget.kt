@@ -1,5 +1,6 @@
 package de.theo687.deck.widget
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -53,6 +54,8 @@ internal fun boardPrefKey(appWidgetId: Int) = "widget_board_$appWidgetId"
 
 private data class BoardData(val title: String, val color: Color, val open: Int, val perStack: List<Int>, val boardId: Long)
 
+private data class BoardState(val tokens: Tokens, val data: BoardData?, val signedIn: Boolean)
+
 /** Board-Widget nach dem Entwurf: ein gewähltes Board als Stapel mit Mini-Board, das Plus legt gleich eine Karte an. */
 class DeckBoardWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(setOf(Narrow, Wide))
@@ -60,11 +63,18 @@ class DeckBoardWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as DeckApp
         val widgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
+        val initial = state(context, app, widgetId)
+        provideContent {
+            val s = liveWidgetData(initial) { state(context, app, widgetId) }
+            Content(s.tokens, s.data, s.signedIn, widgetId)
+        }
+    }
+
+    private suspend fun state(context: Context, app: DeckApp, widgetId: Int): BoardState {
         val boardId = app.meta.getLong(boardPrefKey(widgetId), -1L)
         val signedIn = app.credentialStore.load() != null
         val data = if (!signedIn || boardId < 0) null else load(app, boardId)
-        val t = widgetTokens(context)
-        provideContent { Content(t, data, signedIn) }
+        return BoardState(widgetTokens(context), data, signedIn)
     }
 
     private suspend fun load(app: DeckApp, boardId: Long): BoardData? {
@@ -89,16 +99,21 @@ private fun boardIntent(context: Context, boardId: Long, newCard: Boolean) =
         .putExtra(MainActivity.EXTRA_NEW_CARD, newCard)
 
 @Composable
-private fun Content(t: Tokens, d: BoardData?, signedIn: Boolean) {
+private fun Content(t: Tokens, d: BoardData?, signedIn: Boolean, widgetId: Int) {
     val context = LocalContext.current
     val wide = LocalSize.current.width >= 200.dp
     if (d == null) {
+        // Angemeldet ohne Board: Ein Tipp öffnet direkt die Auswahl, falls der Launcher sie übersprungen hat.
+        val target = if (!signedIn) Intent(context, MainActivity::class.java) else
+            Intent(context, BoardWidgetConfigActivity::class.java)
+                .setData(Uri.parse("deck://widget/$widgetId"))
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
         Column(
-            GlanceModifier.fillMaxSize().background(color(t.bg)).cornerRadius(28.dp).padding(16.dp).clickable(actionStartActivity(Intent(context, MainActivity::class.java))),
+            GlanceModifier.fillMaxSize().background(color(t.bg)).cornerRadius(28.dp).padding(16.dp).clickable(actionStartActivity(target)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(if (signedIn) "Board wählen" else "Bitte anmelden", style = TextStyle(color = color(t.ink), fontSize = 18.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium))
-            Text(if (signedIn) "Widget lange drücken und Einstellungen wählen." else "Melde dich in der App an.", style = TextStyle(color = color(t.ink2), fontSize = 12.sp))
+            Text(if (signedIn) "Hier tippen, um ein Board auszuwählen." else "Melde dich in der App an.", style = TextStyle(color = color(t.ink2), fontSize = 12.sp))
         }
         return
     }

@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.theo687.deck.data.update.UpdateCheck
@@ -20,6 +21,8 @@ import de.theo687.deck.data.update.Updater
 import de.theo687.deck.ui.settings.NotificationPermissionPrompt
 import de.theo687.deck.ui.settings.androidSettingsPlatform
 import de.theo687.deck.ui.settings.checkForUpdate
+import de.theo687.deck.widget.updateWidgets
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels {
@@ -32,6 +35,12 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         readWidgetIntent(intent)
+    }
+
+    /** Beim Verlassen der App stehen Änderungen an Karten, Farben oder Anmeldung sofort in den Widgets. */
+    override fun onStop() {
+        super.onStop()
+        lifecycleScope.launch { runCatching { updateWidgets(applicationContext) } }
     }
 
     private fun readWidgetIntent(intent: android.content.Intent?) {

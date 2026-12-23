@@ -2,13 +2,12 @@ package de.theo687.deck
 
 import android.content.Intent
 import androidx.core.content.FileProvider
-import androidx.glance.appwidget.updateAll
 import de.theo687.deck.data.DeckRepository
 import de.theo687.deck.data.local.CardEntity
 import de.theo687.deck.data.remote.AttachmentDto
 import de.theo687.deck.data.sync.SettingsState
 import de.theo687.deck.data.sync.SyncScheduler
-import de.theo687.deck.widget.DeckTasksWidget
+import de.theo687.deck.widget.updateWidgets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -21,7 +20,7 @@ class AndroidDeckPlatform(private val app: DeckApp) : DeckPlatform {
 
     override fun scheduleSync(settings: SettingsState, loggedIn: Boolean) = SyncScheduler.apply(app, settings, loggedIn)
 
-    override suspend fun refreshWidgets() = DeckTasksWidget().updateAll(app)
+    override suspend fun refreshWidgets() = updateWidgets(app)
 
     override suspend fun openAttachment(repository: DeckRepository, card: CardEntity, attachment: AttachmentDto) {
         val dir = File(app.cacheDir, "attachments").apply { mkdirs() }
