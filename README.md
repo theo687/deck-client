@@ -40,7 +40,7 @@ Hinweis zum Intervall: Android erlaubt periodische Hintergrundaufgaben früheste
 Voraussetzung ist Android Studio (enthält JDK 17). Als Entwicklungssystem ist Windows vorgesehen, der Build läuft aber auf allen Plattformen.
 
 1. Repository klonen und in Android Studio öffnen, Gradle-Sync abwarten.
-2. Run-Konfiguration `app` auf Emulator oder Gerät starten. Debug-Builds haben die Application-ID `de.theo687.deck.debug` und lassen sich parallel zur Release-Version installieren.
+2. Run-Konfiguration `androidApp` auf Emulator oder Gerät starten. Debug-Builds haben die Application-ID `de.theo687.deck.debug` und lassen sich parallel zur Release-Version installieren.
 3. Auf der Kommandozeile (unter Windows `gradlew.bat`):
 
 ```
@@ -52,7 +52,8 @@ Dieselben Schritte plus ein minifizierter Release-Build laufen in der CI (`.gith
 ### Projektstruktur
 
 ```
-app/src/main/java/de/theo687/deck/
+shared/            Kotlin-Multiplatform-Modul (Android und iOS), wird schrittweise befüllt
+androidApp/src/main/java/de/theo687/deck/
 ├── data/        Deck-API (OkHttp), Room-Cache, Login Flow v2, Sync und Benachrichtigungen
 ├── ui/          Compose-Oberfläche: login, boards, tasks, changes, settings, theme
 └── widget/      Homescreen-Widget (Glance)

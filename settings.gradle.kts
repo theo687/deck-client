@@ -14,4 +14,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "desk-for-android"
-include(":app")
+include(":androidApp", ":shared")
