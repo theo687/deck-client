@@ -1,5 +1,7 @@
 package de.theo687.deck.ui.boards
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -75,7 +77,7 @@ import java.time.ZoneOffset
  * Kartendetail als Blatt: Kopf in der Board-Farbe mit Serifen-Titel, darunter Stapelwahl, Kalenderblatt mit Fakten,
  * Checkliste, Kommentare und unten der große Knopf „Als erledigt markieren“ / „Wieder öffnen“.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CardDetailContent(
     card: CardEntity,
@@ -140,7 +142,8 @@ fun CardDetailContent(
                     Text(
                         when {
                             d == null -> "Keine Frist gesetzt"
-                            inDone -> "War fällig: ${formatDayLong(d)}"
+                            inDone && d < today -> "War fällig: ${formatDayLong(d)}"
+                            inDone -> "Fällig: ${formatDayLong(d)}"
                             d < today -> relDay(d, today)
                             else -> "Fällig: " + relDay(d, today)
                         },
@@ -149,11 +152,11 @@ fun CardDetailContent(
                     )
                     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AvatarStack(names, ring = MaterialTheme.colorScheme.background)
-                        Text(if (names.isEmpty()) "Niemand zuständig" else names.joinToString(" und "), fontSize = 14.sp, color = c.ink2, maxLines = 2)
+                        Text(if (names.isEmpty()) "Niemand zuständig" else names.joinToString(" und "), fontSize = 14.sp, color = c.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
-            Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill(if (due == null) "Frist setzen" else "Frist ändern") { pickDate = true }
                 if (due != null) Pill("Frist entfernen") { due = null }
                 var openPeople by rememberSaveable { mutableStateOf(false) }

@@ -79,6 +79,7 @@ fun CardFace(
             ) {
                 Text(
                     title, fontSize = 16.5.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium,
+                    style = androidx.compose.material3.LocalTextStyle.current.copy(hyphens = androidx.compose.ui.text.style.Hyphens.Auto, lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph),
                     color = if (done) c.ink2 else MaterialTheme.colorScheme.onSurface,
                     textDecoration = if (done) TextDecoration.LineThrough else null,
                     modifier = Modifier.padding(bottom = 8.dp),
@@ -91,7 +92,7 @@ fun CardFace(
                         )
                         if (boardName != null) Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             BoardSquare(boardColor)
-                            Text(boardName, fontSize = 13.sp, color = c.ink2, maxLines = 1)
+                            Text(boardName, fontSize = 13.sp, color = c.ink2, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                         if (checklist != null) Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {

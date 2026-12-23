@@ -1,5 +1,8 @@
 package de.theo687.deck.ui.common
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -160,7 +163,11 @@ fun Avatar(
         modifier.size(s).clip(CircleShape).background(container)
             .then(if (small && ring != null) Modifier.border(2.dp, ring, CircleShape) else Modifier),
         contentAlignment = Alignment.Center,
-    ) { Text(text, color = content, fontSize = if (s < 30.dp) 11.sp else 12.sp, fontWeight = FontWeight.Bold) }
+    ) {
+        // Initialen wachsen nicht mit der Systemschrift, sonst sprengen sie den Kreis.
+        val fixed = with(LocalDensity.current) { (if (s < 30.dp) 11.dp else 12.dp).toSp() }
+        Text(text, color = content, fontSize = fixed, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
 }
 
 /** Überlappende Avatare (`-3 dp` Versatz). */
@@ -254,7 +261,7 @@ fun HeaderScaffold(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             navIcon?.invoke()
-            Text(title, style = MaterialTheme.typography.headlineLarge, color = topInk, maxLines = 1, modifier = Modifier.weight(1f))
+            FitText(title, MaterialTheme.typography.headlineLarge, topInk, Modifier.weight(1f))
             actions()
         }
         header()
@@ -266,6 +273,17 @@ fun HeaderScaffold(
     }
 }
 
+/** Einzeilige Überschrift, die bei großer Schrift oder schmalem Display verkleinert statt abgeschnitten wird. */
+@Composable
+fun FitText(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
+    var scale by remember(text) { mutableStateOf(1f) }
+    Text(
+        text, color = color, maxLines = 1, softWrap = false, modifier = modifier,
+        style = style.copy(fontSize = style.fontSize * scale, lineHeight = style.lineHeight * scale),
+        onTextLayout = { if (it.didOverflowWidth && scale > 0.5f) scale *= 0.92f },
+    )
+}
+
 /** Kalenderblatt: Wochentag, großer Tag, Monat, in der Farbe des Boards; Überfälliges ist rot. */
 @Composable
 fun Leaf(dueEpochDay: Long, color: Color, late: Boolean, modifier: Modifier = Modifier, big: Boolean = false) {
@@ -273,7 +291,7 @@ fun Leaf(dueEpochDay: Long, color: Color, late: Boolean, modifier: Modifier = Mo
     val bg = if (late) c.err else color
     val ink = if (late) MaterialTheme.colorScheme.background else OnPastel
     Column(
-        modifier.width(if (big) 76.dp else 58.dp).then(if (big) Modifier.height(88.dp) else Modifier).clip(RoundedCornerShape(11.dp)).background(bg).padding(vertical = 6.dp),
+        modifier.widthIn(min = if (big) 76.dp else 58.dp).then(if (big) Modifier.heightIn(min = 88.dp) else Modifier).clip(RoundedCornerShape(11.dp)).background(bg).padding(horizontal = 6.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         Text(weekdayShort(dueEpochDay), color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, lineHeight = 14.sp)
@@ -287,9 +305,9 @@ fun Leaf(dueEpochDay: Long, color: Color, late: Boolean, modifier: Modifier = Mo
 fun NoLeaf(modifier: Modifier = Modifier) {
     val c = DeckTheme.colors
     Box(
-        modifier.size(width = 76.dp, height = 88.dp).dashedBorder(c.line, 2.dp, 11.dp),
+        modifier.widthIn(min = 76.dp).heightIn(min = 88.dp).dashedBorder(c.line, 2.dp, 11.dp),
         contentAlignment = Alignment.Center,
-    ) { Text("Kein\nDatum", color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, lineHeight = 15.sp) }
+    ) { Text("Kein\nDatum", color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, lineHeight = 15.sp, modifier = Modifier.padding(horizontal = 6.dp)) }
 }
 
 fun Modifier.dashedBorder(color: Color, width: Dp, radius: Dp, alpha: Float = 1f): Modifier = drawBehind {
@@ -404,7 +422,12 @@ fun Pickr(
                     .clickable(role = Role.Button) { onSelect(i) }.padding(horizontal = 4.dp)
                     .semantics { stateDescription = if (on) "Gewählt" else "" },
                 contentAlignment = Alignment.Center,
-            ) { Text(label, color = if (on) selectedInk else c.ink2, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 16.sp) }
+            ) {
+                FitText(
+                    label, TextStyle(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, fontFamily = MaterialTheme.typography.bodyLarge.fontFamily),
+                    if (on) selectedInk else c.ink2, Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }
@@ -447,7 +470,7 @@ fun RefreshBox(refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = 
 fun FilterPill(text: String, selected: Boolean, ink: Color, onClick: () -> Unit, modifier: Modifier = Modifier, content: (@Composable RowScope.() -> Unit)? = null) {
     val shape = RoundedCornerShape(99.dp)
     Row(
-        modifier.height(44.dp).clip(shape)
+        modifier.heightIn(min = 44.dp).clip(shape)
             .background(if (selected) OnPastel else Color.Transparent)
             .border(1.5.dp, if (selected) OnPastel else ink.copy(alpha = 0.45f), shape)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 15.dp),
