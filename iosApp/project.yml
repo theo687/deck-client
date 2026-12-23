@@ -1,0 +1,37 @@
+# XcodeGen-Beschreibung; das .xcodeproj wird erzeugt und nicht eingecheckt (xcodegen generate).
+name: Deck
+options:
+  bundleIdPrefix: de.theo687
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  Deck:
+    type: application
+    platform: iOS
+    sources: [Deck]
+    scheme: {}
+    info:
+      path: Deck/Info.plist
+      properties:
+        CFBundleDisplayName: Deck
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Ohne diesen Schlüssel bricht Compose Multiplatform beim Start ab.
+        CADisableMinimumFrameDurationOnPhone: true
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.theo687.deck
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        ARCHS: arm64
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        FRAMEWORK_SEARCH_PATHS: $(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+        OTHER_LDFLAGS: $(inherited) -framework Shared -lsqlite3
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    preBuildScripts:
+      - name: Kotlin-Framework bauen
+        script: cd "$SRCROOT/.." && ./gradlew :shared:embedAndSignAppleFrameworkForXcode
+        basedOnDependencyAnalysis: false
