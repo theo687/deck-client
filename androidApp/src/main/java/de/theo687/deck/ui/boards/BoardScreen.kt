@@ -1,6 +1,7 @@
 package de.theo687.deck.ui.boards
 
 import de.theo687.deck.ui.common.FitText
+import de.theo687.deck.data.DueDay
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -103,7 +104,6 @@ import de.theo687.deck.ui.tasks.isDoneStack
 import de.theo687.deck.ui.theme.DeckTheme
 import de.theo687.deck.ui.theme.OnPastel
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 
 /** Ein Wisch-Seitenbreite: die nächste Seite schaut 38 dp heraus. */
 private object PeekPage : PageSize {
@@ -147,7 +147,7 @@ fun BoardScreen(
     val search = remember { FocusRequester() }
 
     val byCard = assignees.groupBy { it.cardId }
-    val today = LocalDate.now().toEpochDay()
+    val today = DueDay.today()
     val doneStackIds = stacks.filter { isDoneStack(it.title) }.map { it.id }.toSet()
     val open = cards.filter { !it.done && it.stackId !in doneStackIds }
     val late = open.count { c -> c.dueEpochDay?.let { it < today } == true }
@@ -393,7 +393,7 @@ private fun NewCardSheet(
     var dueIdx by rememberSaveable { mutableStateOf(0) }
     val friday = run {
         var d = today + 2
-        while (java.time.LocalDate.ofEpochDay(d).dayOfWeek != java.time.DayOfWeek.FRIDAY) d++
+        while (DueDay.weekday(d) != 5) d++ // 5 = Freitag
         d
     }
     val dues = listOf("Offen" to null, "Heute" to today, "Morgen" to today + 1, weekdayLong(friday) to friday)

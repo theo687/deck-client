@@ -1,5 +1,6 @@
 package de.theo687.deck.ui.tasks
 
+import de.theo687.deck.data.DueDay
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,7 +70,6 @@ import de.theo687.deck.ui.common.weekdayShort
 import de.theo687.deck.ui.theme.DeckTheme
 import de.theo687.deck.ui.theme.Fraunces
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 
 /**
  * Aufgaben: die Woche als Streifen (Farbstriche je Board), Personenfilter als Chips und die Karten nach Frist
@@ -88,7 +88,7 @@ fun TasksScreen(
     onOpenSettings: () -> Unit,
 ) {
     val c = DeckTheme.colors
-    val today = LocalDate.now().toEpochDay()
+    val today = DueDay.today()
     var day by rememberSaveable { mutableStateOf<Long?>(null) }
     val open = ui.groups.filterKeys { it != TaskGroup.Done }.values.flatten()
     val week = weekStart(today)

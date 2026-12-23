@@ -1,5 +1,6 @@
 package de.theo687.deck.ui.boards
 
+import de.theo687.deck.data.DueDay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.getValue
@@ -57,7 +58,6 @@ import de.theo687.deck.ui.common.relDay
 import de.theo687.deck.ui.theme.DeckTheme
 import de.theo687.deck.ui.theme.Fraunces
 import de.theo687.deck.ui.theme.OnPastel
-import java.time.LocalDate
 
 /** Was bei mir fällig ist: Zeile unter dem Titel („2 überfällig, 1 heute fällig“). */
 data class DueSummary(val overdue: Int = 0, val today: Int = 0, val tomorrow: Int = 0)
@@ -84,7 +84,7 @@ fun BoardsScreen(
     onOpen: (BoardEntity, androidx.compose.ui.geometry.Rect) -> Unit,
 ) {
     val c = DeckTheme.colors
-    val today = LocalDate.now().toEpochDay()
+    val today = DueDay.today()
     HeaderScaffold(
         title = "Boards",
         actions = { MeButton(me, onOpenSettings) },

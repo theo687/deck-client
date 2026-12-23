@@ -2,6 +2,7 @@ package de.theo687.deck.ui.boards
 
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import de.theo687.deck.data.DueDay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -69,9 +70,6 @@ import de.theo687.deck.ui.common.relDay
 import de.theo687.deck.ui.tasks.isDoneStack
 import de.theo687.deck.ui.theme.DeckTheme
 import de.theo687.deck.ui.theme.OnPastel
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneOffset
 
 /**
  * Kartendetail als Blatt: Kopf in der Board-Farbe mit Serifen-Titel, darunter Stapelwahl, Kalenderblatt mit Fakten,
@@ -105,7 +103,7 @@ fun CardDetailContent(
     var comment by rememberSaveable { mutableStateOf("") }
     var newItem by rememberSaveable { mutableStateOf("") }
     val dirty = title != card.title || description != card.description || due != card.dueEpochDay
-    val today = LocalDate.now().toEpochDay()
+    val today = DueDay.today()
     val labels = card.labels.split('\u001f').filter { it.isNotBlank() }
     val inDone = card.done || stacks.firstOrNull { it.id == card.stackId }?.let { isDoneStack(it.title) } == true
     val names = people.map { it.displayName }
@@ -284,7 +282,7 @@ fun CardDetailContent(
             onDismissRequest = { pickDate = false },
             confirmButton = {
                 TextButton(onClick = {
-                    state.selectedDateMillis?.let { due = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay() }
+                    state.selectedDateMillis?.let { due = it.floorDiv(86_400_000L) }
                     pickDate = false
                 }) { Text("OK") }
             },

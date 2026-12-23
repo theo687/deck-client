@@ -40,4 +40,16 @@ class DueDayTest {
         assertEquals("2026-12-24T00:00:00+01:00", iso)
         assertEquals(day(2026, 12, 24), DueDay.parse(iso, berlin))
     }
+
+    @Test fun weekdayIsIso() {
+        assertEquals(4, DueDay.weekday(day(2026, 12, 24))) // Donnerstag
+        assertEquals(7, DueDay.weekday(day(2026, 12, 27))) // Sonntag
+    }
+
+    @Test fun millisToLocalDayAndTime() {
+        val millis = 1798066800000L // 2026-12-23T23:00:00Z
+        assertEquals(day(2026, 12, 24), DueDay.ofMillis(millis, berlin))
+        assertEquals("00:00", DueDay.clockTime(millis, berlin))
+        assertEquals("23:00", DueDay.clockTime(millis, utc))
+    }
 }
