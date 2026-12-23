@@ -1,5 +1,6 @@
 package de.theo687.deck.ui.boards
 
+import de.theo687.deck.ui.common.FitText
 import de.theo687.deck.data.DueDay
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -269,7 +270,7 @@ private fun MiniBoard(stacks: List<StackEntity>, cards: List<CardEntity>, curren
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 5.dp).drawBehindLine(if (on) OnPastel else Color.Transparent), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(s.title, color = OnPastel, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    FitText(s.title, MaterialTheme.typography.bodyLarge.copy(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp), OnPastel, Modifier.weight(1f))
                     Text(n.toString(), color = OnPastel, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
                 }
                 repeat(n.coerceAtMost(6)) {
@@ -315,7 +316,7 @@ private fun Modifier.matchParentSizeCompat(): Modifier = this.size(width = 56.dp
 @Composable
 private fun RailItem(label: String, icon: Int, onClick: () -> Unit) {
     Row(
-        Modifier.height(48.dp).shadow(6.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface)
+        Modifier.heightIn(min = 48.dp).shadow(6.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -366,10 +367,10 @@ fun DeckField(
         cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
         keyboardOptions = KeyboardOptions(imeAction = imeAction, keyboardType = keyboardType),
         keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
-        modifier = modifier.fillMaxWidth().then(if (singleLine) Modifier.height(height) else Modifier.heightIn(min = height)),
+        modifier = modifier.fillMaxWidth().heightIn(min = height),
         decorationBox = { inner ->
             Box(
-                (if (singleLine) Modifier.fillMaxSize() else Modifier.fillMaxWidth().heightIn(min = height)).clip(RoundedCornerShape(15.dp)).background(MaterialTheme.colorScheme.surface)
+                Modifier.fillMaxWidth().heightIn(min = height).clip(RoundedCornerShape(15.dp)).background(MaterialTheme.colorScheme.surface)
                     .border(1.5.dp, c.line, RoundedCornerShape(15.dp)).padding(horizontal = 16.dp, vertical = if (singleLine) 0.dp else 14.dp),
                 contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
             ) {

@@ -173,7 +173,7 @@ private fun PersonChip(label: String, fullName: String, selected: Boolean, onCli
     val ink = if (selected) c.head else c.headInk
     val shape = RoundedCornerShape(99.dp)
     Row(
-        Modifier.height(44.dp).clip(shape).background(if (selected) c.headInk else Color.Transparent)
+        Modifier.heightIn(min = 44.dp).clip(shape).background(if (selected) c.headInk else Color.Transparent)
             .border(1.5.dp, c.headInk.copy(alpha = 0.32f), shape)
             .clickable(role = Role.Button, onClick = onClick).padding(start = 6.dp, end = 15.dp)
             .semantics { this.selected = selected; contentDescription = "Aufgaben von $label" },

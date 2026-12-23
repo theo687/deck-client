@@ -1,5 +1,6 @@
 package de.theo687.deck.ui.settings
 
+import androidx.compose.foundation.layout.widthIn
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -227,7 +228,7 @@ private fun ColorEditor(state: SettingsState, dark: Boolean, onChange: ((Setting
 @Composable
 private fun HslSlider(label: String, value: Float, max: Float, onValue: (Float) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 13.sp, modifier = Modifier.size(width = 84.dp, height = 36.dp).padding(top = 8.dp))
+        Text(label, fontSize = 13.sp, modifier = Modifier.widthIn(min = 84.dp).padding(top = 8.dp, end = 8.dp))
         Slider(value = value.coerceIn(0f, max), onValueChange = onValue, valueRange = 0f..max, modifier = Modifier.weight(1f))
     }
 }
