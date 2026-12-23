@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -61,6 +63,12 @@ import de.theo687.deck.data.update.UpdateCheck
 import de.theo687.deck.data.update.Updater
 import de.theo687.deck.ui.boards.BoardScreen
 import de.theo687.deck.ui.boards.BoardsScreen
+import de.theo687.deck.ui.boards.DueSummary
+import de.theo687.deck.ui.common.boardColor
+import de.theo687.deck.ui.common.TabBar
+import de.theo687.deck.ui.common.TabItem
+import de.theo687.deck.ui.tasks.TaskGroup
+import java.time.LocalDate
 import de.theo687.deck.ui.boards.CardDetailContent
 import de.theo687.deck.ui.changes.ChangesScreen
 import de.theo687.deck.ui.common.DeckIcon
@@ -75,20 +83,40 @@ import de.theo687.deck.ui.theme.ThemeMode
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
 
+    /** Vom Widget: Board öffnen, optional gleich „Neue Karte“. Wird in der Shell verbraucht. */
+    private var widgetBoard by mutableStateOf<Pair<Long, Boolean>?>(null)
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        readWidgetIntent(intent)
+    }
+
+    private fun readWidgetIntent(intent: android.content.Intent?) {
+        val id = intent?.getLongExtra(EXTRA_BOARD_ID, -1L) ?: -1L
+        if (id > 0) widgetBoard = id to (intent?.getBooleanExtra(EXTRA_NEW_CARD, false) == true)
+        intent?.removeExtra(EXTRA_BOARD_ID)
+    }
+
+    companion object {
+        const val EXTRA_BOARD_ID = "deck.board_id"
+        const val EXTRA_NEW_CARD = "deck.new_card"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        readWidgetIntent(intent)
         enableEdgeToEdge()
         setContent {
             val settings by vm.settings.collectAsStateWithLifecycle()
             val mode = runCatching { ThemeMode.valueOf(settings.themeMode) }.getOrDefault(ThemeMode.Dark)
-            DeckTheme(mode = mode, overridesDark = settings.colorsDark, overridesLight = settings.colorsLight) {
+            DeckTheme(mode = mode, palette = settings.palette, overridesDark = settings.colorsDark, overridesLight = settings.colorsLight) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val session by vm.session.collectAsStateWithLifecycle()
                     if (session == null) {
                         val loginUi by vm.loginUi.collectAsStateWithLifecycle()
                         LoginScreen(loginUi, onStart = vm::startLogin, onCancel = vm::cancelLogin)
                     } else {
-                        MainShell(vm, me = session!!.loginName, darkNow = mode == ThemeMode.Dark || (mode == ThemeMode.System && isSystemInDarkTheme()))
+                        MainShell(vm, widgetBoard = widgetBoard, onWidgetBoardHandled = { widgetBoard = null }, me = session!!.loginName, darkNow = mode == ThemeMode.Dark || (mode == ThemeMode.System && isSystemInDarkTheme()))
                     }
                 }
             }
@@ -96,22 +124,31 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab(val label: String, @DrawableRes val icon: Int) {
-    Boards("Boards", R.drawable.ic_board),
-    Tasks("Aufgaben", R.drawable.ic_check_circle),
-    Changes("Änderungen", R.drawable.ic_bell),
-    Settings("Einstellungen", R.drawable.ic_gear),
+private enum class Tab(val label: String, @DrawableRes val icon: Int, @DrawableRes val fill: Int) {
+    Boards("Boards", R.drawable.nav_boards, R.drawable.nav_boards_fill),
+    Tasks("Aufgaben", R.drawable.nav_tasks, R.drawable.nav_tasks_fill),
+    Changes("Änderungen", R.drawable.nav_changes, R.drawable.nav_changes_fill),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MainShell(vm: MainViewModel, me: String, darkNow: Boolean) {
-    var tab by rememberSaveable { mutableStateOf(Tab.Tasks) }
+private fun MainShell(vm: MainViewModel, widgetBoard: Pair<Long, Boolean>?, onWidgetBoardHandled: () -> Unit, me: String, darkNow: Boolean) {
+    var tab by rememberSaveable { mutableStateOf(Tab.Boards) }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var openBoardId by rememberSaveable { mutableStateOf<Long?>(null) }
     var openBoardTitle by rememberSaveable { mutableStateOf("") }
+    var fly by remember { mutableStateOf<FlyState?>(null) }
+    var startNewCard by remember { mutableStateOf(false) }
     var openCardId by rememberSaveable { mutableStateOf<Long?>(null) }
     var askDoneStack by remember { mutableStateOf<UiEvent.AskCreateDoneStack?>(null) }
     val boards by vm.boards.collectAsStateWithLifecycle()
+    LaunchedEffect(widgetBoard, boards.size) {
+        val (id, newCard) = widgetBoard ?: return@LaunchedEffect
+        val b = boards.firstOrNull { it.id == id } ?: return@LaunchedEffect
+        settingsOpen = false; openCardId = null
+        openBoardTitle = b.title; openBoardId = id; startNewCard = newCard
+        onWidgetBoardHandled()
+    }
     val tasks by vm.tasks.collectAsStateWithLifecycle()
     val pending by vm.pendingCount.collectAsStateWithLifecycle()
     val comments by vm.comments.collectAsStateWithLifecycle()
@@ -140,7 +177,7 @@ private fun MainShell(vm: MainViewModel, me: String, darkNow: Boolean) {
             if (result != null) deckApp.meta.edit().putLong("update_last_check", System.currentTimeMillis()).apply()
             if (result is UpdateCheck.Available) {
                 val r = snackbar.showSnackbar("Update ${result.info.version} verfügbar", actionLabel = "Ansehen", duration = SnackbarDuration.Long)
-                if (r == SnackbarResult.ActionPerformed) tab = Tab.Settings
+                if (r == SnackbarResult.ActionPerformed) settingsOpen = true
             }
         }
     }
@@ -157,54 +194,76 @@ private fun MainShell(vm: MainViewModel, me: String, darkNow: Boolean) {
         }
     }
 
-    // Zurück schließt das Board; die Karte schließt das Sheet selbst.
-    BackHandler(enabled = openCardId == null && openBoardId != null) { openBoardId = null }
+    // Zurück schließt zuerst die Einstellungen, dann das Board; die Karte schließt das Sheet selbst.
+    BackHandler(enabled = openCardId == null && (settingsOpen || openBoardId != null)) {
+        if (settingsOpen) settingsOpen = false else openBoardId = null
+    }
+
+    val showBar = openBoardId == null && !settingsOpen
+    val nextCards by vm.nextCards.collectAsStateWithLifecycle()
+    val due = remember(tasks, me) { dueSummary(tasks, me) }
+    val boardColorsByTitle = remember(boards) { boards.mapIndexed { i, b -> b.title to boardColor(b.color, i) }.toMap() }
+    val tabItems = Tab.entries.map { TabItem(it.label, it.icon, it.fill, if (it == Tab.Changes) unread else 0) }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = if (showBar) c.head else MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = {
             SnackbarHost(snackbar) { data ->
                 Snackbar(
-                    data, shape = RoundedCornerShape(16.dp),
+                    data, shape = RoundedCornerShape(17.dp),
                     containerColor = MaterialTheme.colorScheme.onBackground, contentColor = MaterialTheme.colorScheme.background,
                     actionColor = MaterialTheme.colorScheme.background,
                 )
             }
         },
-        bottomBar = { if (openBoardId == null) DeckNavBar(tab, unread > 0) { tab = it } },
+        bottomBar = { if (showBar) TabBar(tabItems, tab.ordinal) { tab = Tab.entries[it] } },
     ) { padding ->
         Box(Modifier.padding(padding)) {
             AnimatedContent(
-                targetState = openBoardId to tab,
+                targetState = Triple(openBoardId, settingsOpen, tab),
                 transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
                 label = "screen",
-            ) { (boardId, currentTab) ->
+            ) { (boardId, inSettings, currentTab) ->
                 when {
+                    inSettings -> SettingsScreen(
+                        settings, account = me, darkNow = darkNow, onBack = { settingsOpen = false },
+                        onChange = vm::updateSettings, onLogout = vm::logout,
+                    )
                     boardId != null -> {
                         val stacks by remember(boardId) { vm.stacks(boardId) }.collectAsStateWithLifecycle(emptyList())
                         val cards by remember(boardId) { vm.boardCards(boardId) }.collectAsStateWithLifecycle(emptyList())
+                        val board = boards.firstOrNull { it.id == boardId }
                         BoardScreen(
-                            title = openBoardTitle, stacks = stacks, cards = cards, assignees = allAssignees, me = me, loading = refreshing, onRefresh = vm::refresh,
+                            title = board?.title ?: openBoardTitle, color = boardColor(board?.color, boards.indexOf(board)),
+                            stacks = stacks, cards = cards, assignees = allAssignees, me = me, loading = refreshing, onRefresh = vm::refresh,
                             onBack = { openBoardId = null },
                             onShift = vm::shiftCard, onMove = vm::moveCard,
                             onOpenCard = { openCardId = it },
-                            onCreate = { stackId, t -> vm.createCard(boardId, stackId, t) },
+                            onCreate = { stackId, t, dueDay -> vm.createCard(boardId, stackId, t, dueDay) },
+                            startWithNewCard = startNewCard, onNewCardStarted = { startNewCard = false },
                         )
                     }
                     currentTab == Tab.Boards -> BoardsScreen(
                         boards = boards,
                         openCounts = stats.associate { it.boardId to it.open },
+                        nextCards = nextCards,
                         newCounts = changeEvents.filter { !it.isRead }.groupingBy { it.boardTitle }.eachCount(),
-                        me = me, loading = refreshing, error = refreshError, onRetry = vm::refresh,
-                        onToggleTheme = { vm.updateSettings { it.copy(themeMode = if (darkNow) "Light" else "Dark") } },
-                        onOpen = { openBoardId = it.id; openBoardTitle = it.title },
+                        due = due, me = me, loading = refreshing, error = refreshError, onRetry = vm::refresh,
+                        onOpenSettings = { settingsOpen = true }, onOpenTasks = { tab = Tab.Tasks },
+                        onOpen = { b, rect ->
+                            openBoardTitle = b.title
+                            fly = FlyState(rect, boardColor(b.color, boards.indexOf(b)), b.id)
+                        },
                     )
-                    currentTab == Tab.Changes -> ChangesScreen(changeEvents, refreshing = refreshing, onRefresh = vm::refresh, onOpenCard = { openCardId = it }, onReadAll = vm::markEventsRead)
-                    currentTab == Tab.Settings -> SettingsScreen(settings, account = me, darkNow = darkNow, onChange = vm::updateSettings, onLogout = vm::logout)
+                    currentTab == Tab.Changes -> ChangesScreen(
+                        changeEvents, me = me, boardColors = boardColorsByTitle, refreshing = refreshing, onRefresh = vm::refresh, onOpenCard = { openCardId = it },
+                        onReadAll = vm::markEventsRead, onOpenSettings = { settingsOpen = true },
+                    )
                     else -> TasksScreen(
                         tasks, me, loading = refreshing, error = refreshError, onRetry = vm::refresh,
                         onToggle = { vm.togglePerson(it, me) }, onTick = { vm.toggleDone(it) }, onOpen = { openCardId = it },
+                        onOpenSettings = { settingsOpen = true },
                     )
                 }
             }
@@ -218,6 +277,9 @@ private fun MainShell(vm: MainViewModel, me: String, darkNow: Boolean) {
             }
         }
     }
+
+    // Übergang ins Board: die Karte des Stapels fliegt auf Kopfgröße auf (260 ms), dann blendet sie aus.
+    fly?.let { f -> BoardFly(f, onArrived = { openBoardId = f.boardId }, onDone = { fly = null }) }
 
     // Kartendetail als unteres Blatt (wie im Entwurf), über allem.
     openCardId?.let { cardId ->
@@ -234,10 +296,12 @@ private fun MainShell(vm: MainViewModel, me: String, darkNow: Boolean) {
                 onDismissRequest = { openCardId = null },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 containerColor = MaterialTheme.colorScheme.background,
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp), dragHandle = null,
+                scrimColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f),
             ) {
+                val cardBoard = boards.firstOrNull { it.id == current.boardId }
                 CardDetailContent(
-                    card = current, stacks = stacks, people = allAssignees.filter { it.cardId == cardId }, comments = comments,
+                    card = current, boardTitle = cardBoard?.title.orEmpty(), boardColor = boardColor(cardBoard?.color, boards.indexOf(cardBoard)), stacks = stacks, people = allAssignees.filter { it.cardId == cardId }, comments = comments,
                     boardDetail = detail, attachments = files, onOpenAttachment = { vm.openAttachment(current, it) }, onToggleLabel = { l, on -> vm.setLabel(current, l, on) }, onToggleAssignee = { u, on -> vm.setAssignee(current, u, on) },
                     onClose = { openCardId = null },
                     onSave = { t, d, due -> vm.updateCard(cardId, t, d, due) },
@@ -260,33 +324,40 @@ private fun MainShell(vm: MainViewModel, me: String, darkNow: Boolean) {
     }
 }
 
-/** Untere Leiste wie im Entwurf: Fläche mit 28-dp-Ecken oben, Symbol über Wort, Akzent für die aktive Seite, Punkt bei Neuem. */
+private fun dueSummary(ui: TasksUi, me: String): DueSummary {
+    val today = LocalDate.now().toEpochDay()
+    val mine = ui.groups.filterKeys { it != TaskGroup.Done }.values.flatten().filter { t -> t.people.any { it.uid == me } }
+    return DueSummary(
+        overdue = mine.count { it.dueEpochDay != null && it.dueEpochDay < today },
+        today = mine.count { it.dueEpochDay == today },
+        tomorrow = mine.count { it.dueEpochDay == today + 1 },
+    )
+}
+
+private data class FlyState(val from: androidx.compose.ui.geometry.Rect, val color: androidx.compose.ui.graphics.Color, val boardId: Long)
+
 @Composable
-private fun DeckNavBar(selected: Tab, hasUnread: Boolean, onSelect: (Tab) -> Unit) {
-    val c = DeckTheme.colors
-    val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-    Row(
-        Modifier.fillMaxWidth().shadow(8.dp, shape).clip(shape).background(MaterialTheme.colorScheme.surface)
-            .navigationBarsPadding().height(80.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        Tab.entries.forEach { t ->
-            val on = t == selected
-            val tint = if (on) MaterialTheme.colorScheme.primary else c.ink2
-            Column(
-                Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(16.dp)).clickable { onSelect(t) },
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-            ) {
-                Box {
-                    DeckIcon(t.icon, tint = tint)
-                    if (t == Tab.Changes && hasUnread) {
-                        Box(
-                            Modifier.align(Alignment.TopEnd).padding(start = 0.dp).size(9.dp).clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary),
-                        )
-                    }
-                }
-                Text(t.label, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-            }
-        }
+private fun BoardFly(f: FlyState, onArrived: () -> Unit, onDone: () -> Unit) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val windowWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+    val progress = remember { androidx.compose.animation.core.Animatable(0f) }
+    val alpha = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(f) {
+        progress.animateTo(1f, tween(260, easing = androidx.compose.animation.core.CubicBezierEasing(.3f, .8f, .3f, 1f)))
+        onArrived()
+        alpha.animateTo(0f, tween(160))
+        onDone()
     }
+    val targetH = with(density) { 250.dp.toPx() }
+    val targetW = with(density) { windowWidth.toPx() }
+    val p = progress.value
+    fun mix(a: Float, b: Float) = a + (b - a) * p
+    Box(
+        Modifier
+            .offset { androidx.compose.ui.unit.IntOffset(mix(f.from.left, 0f).toInt(), mix(f.from.top, 0f).toInt()) }
+            .size(with(density) { mix(f.from.width, targetW).toDp() }, with(density) { mix(f.from.height, targetH).toDp() })
+            .graphicsLayer { this.alpha = alpha.value }
+            .clip(RoundedCornerShape((20f * (1f - p)).dp))
+            .background(f.color),
+    )
 }

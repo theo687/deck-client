@@ -4,5 +4,6 @@
     <string name="m0_title">Deck</string>
     <string name="m0_subtitle">Projektgerüst steht. Hier entsteht deine Nextcloud-Deck-App.</string>
     <string name="m0_button">Los geht\'s</string>
-    <string name="widget_description">Deine nächsten offenen Aufgaben aus Nextcloud Deck</string>
+    <string name="widget_description">Deine nächsten Aufgaben: klein die nächste Karte, mittel die Liste, groß mit Woche. Abhaken geht direkt.</string>
+    <string name="widget_board_description">Ein Board als Kartenstapel mit Mini-Board. Das Plus legt gleich eine Karte an.</string>
 </resources>

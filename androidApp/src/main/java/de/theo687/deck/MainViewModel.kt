@@ -55,6 +55,9 @@ sealed interface UiEvent {
     data class AskCreateDoneStack(val boardId: Long, val cardId: Long) : UiEvent
 }
 
+/** Nächste offene Karte eines Boards (frühste Frist zuerst) für die Stapel auf der Boards-Seite. */
+data class NextCard(val title: String, val due: Long?)
+
 data class TasksUi(
     val people: List<Person> = emptyList(),
     val selected: Set<String> = emptySet(),
@@ -130,6 +133,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    val nextCards: StateFlow<Map<Long, NextCard>> = repository
+        .flatMapLatest { it?.taskRows ?: flowOf(emptyList()) }
+        .map { rows ->
+            rows.filter { !it.done && !de.theo687.deck.ui.tasks.isDoneStack(it.stackTitle) }
+                .groupBy { it.boardId }
+                .mapValues { (_, l) -> l.first().let { NextCard(it.title, it.dueEpochDay) } }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
     val boardStats: StateFlow<List<de.theo687.deck.data.local.BoardStat>> = repository
         .flatMapLatest { it?.boardStats ?: flowOf(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -192,8 +204,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.updateCard(cardId, title, description, dueEpochDay) }
     }
 
-    fun createCard(boardId: Long, stackId: Long, title: String) = online("Karte konnte nicht angelegt werden (offline?)") {
-        it.createCard(boardId, stackId, title)
+    fun createCard(boardId: Long, stackId: Long, title: String, dueEpochDay: Long? = null) = online("Karte konnte nicht angelegt werden (offline?)") {
+        it.createCard(boardId, stackId, title, dueEpochDay)
     }
 
     /** Labels und Mitglieder des geöffneten Boards (für die Auswahl im Kartendetail). */

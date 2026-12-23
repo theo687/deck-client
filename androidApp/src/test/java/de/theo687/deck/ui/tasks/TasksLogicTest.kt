@@ -7,12 +7,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TasksLogicTest {
+    // 20.000 ist ein Freitag: „Diese Woche“ reicht noch zwei Tage bis Sonntag.
     private val today = 20_000L
     private fun row(id: Long, due: Long?, stack: String = "Zu erledigen") =
         TaskRow(id, "Karte $id", due, 1, "Haushalt", null, stack, done = false)
 
     private val rows = listOf(
-        row(1, today - 3), row(2, today), row(3, today + 6), row(4, today + 7),
+        row(1, today - 3), row(2, today), row(3, today + 2), row(4, today + 3),
         row(5, null), row(6, today - 1, "Erledigt"), row(7, today + 1),
     )
     private val assignees = listOf(
@@ -25,7 +26,8 @@ class TasksLogicTest {
     @Test fun groupsByDueDateAndDoneStack() {
         val g = buildTasks(rows, assignees, setOf("theo"), today)
         assertEquals(listOf(1L), g[TaskGroup.Overdue]!!.map { it.cardId })
-        assertEquals(listOf(2L, 3L), g[TaskGroup.ThisWeek]!!.map { it.cardId })
+        assertEquals(listOf(2L), g[TaskGroup.Today]!!.map { it.cardId })
+        assertEquals(listOf(3L), g[TaskGroup.ThisWeek]!!.map { it.cardId })
         assertEquals(listOf(4L), g[TaskGroup.Later]!!.map { it.cardId })
         assertEquals(listOf(5L), g[TaskGroup.NoDate]!!.map { it.cardId })
         assertEquals(listOf(6L), g[TaskGroup.Done]!!.map { it.cardId })

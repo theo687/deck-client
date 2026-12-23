@@ -7,6 +7,7 @@ data class Person(val uid: String, val name: String)
 
 enum class TaskGroup(val label: String) {
     Overdue("Überfällig"),
+    Today("Heute"),
     ThisWeek("Diese Woche"),
     Later("Später"),
     NoDate("Ohne Datum"),
@@ -23,6 +24,7 @@ data class TaskItem(
     val people: List<Person>,
     val done: Boolean,
     val group: TaskGroup,
+    val boardId: Long = 0,
 )
 
 private val doneStackNames = setOf("erledigt", "done", "fertig")
@@ -45,6 +47,8 @@ fun buildTasks(
     today: Long,
 ): Map<TaskGroup, List<TaskItem>> {
     val byCard = assignees.groupBy { it.cardId }
+    // „Diese Woche“ reicht bis Sonntag, danach beginnt „Später“ (wie im UI-Entwurf).
+    val daysToSunday = 7 - java.time.LocalDate.ofEpochDay(today).dayOfWeek.value
     val items = rows.mapNotNull { row ->
         val people = byCard[row.cardId].orEmpty().map { Person(it.uid, it.displayName) }
         if (people.none { it.uid in selected }) return@mapNotNull null
@@ -53,10 +57,11 @@ fun buildTasks(
             row.done || isDoneStack(row.stackTitle) -> TaskGroup.Done
             due == null -> TaskGroup.NoDate
             due < today -> TaskGroup.Overdue
-            due < today + 7 -> TaskGroup.ThisWeek
+            due == today -> TaskGroup.Today
+            due - today <= daysToSunday -> TaskGroup.ThisWeek
             else -> TaskGroup.Later
         }
-        TaskItem(row.cardId, row.title, row.boardTitle, row.boardColor, row.stackTitle, due, people, group == TaskGroup.Done, group)
+        TaskItem(row.cardId, row.title, row.boardTitle, row.boardColor, row.stackTitle, due, people, group == TaskGroup.Done, group, row.boardId)
     }
     return TaskGroup.entries.associateWith { g -> items.filter { it.group == g } }.filterValues { it.isNotEmpty() }
 }

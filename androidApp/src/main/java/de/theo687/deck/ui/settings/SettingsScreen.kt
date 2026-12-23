@@ -8,6 +8,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,13 +24,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,10 +44,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.theo687.deck.data.sync.SettingsState
-import de.theo687.deck.ui.common.Avatar
-import de.theo687.deck.ui.common.HeaderScaffold
-import de.theo687.deck.ui.common.initials
+import de.theo687.deck.R
+import de.theo687.deck.ui.common.DeckToggle
+import de.theo687.deck.ui.common.IconBtn
+import de.theo687.deck.ui.common.OutlineButton
+import de.theo687.deck.ui.common.Pickr
+import de.theo687.deck.ui.common.SystemBarIcons
 import de.theo687.deck.ui.theme.DeckTheme
+import de.theo687.deck.ui.theme.PALETTE_GRAPHITE
+import de.theo687.deck.ui.theme.PALETTE_OLIVE
 import de.theo687.deck.ui.theme.baseTokens
 import de.theo687.deck.ui.theme.applyOverrides
 import de.theo687.deck.ui.theme.contrastRatio
@@ -60,6 +66,7 @@ fun SettingsScreen(
     state: SettingsState,
     account: String,
     darkNow: Boolean,
+    onBack: () -> Unit,
     onChange: ((SettingsState) -> SettingsState) -> Unit,
     onLogout: () -> Unit,
 ) {
@@ -72,11 +79,35 @@ fun SettingsScreen(
         else openAppNotificationSettings(context)
     }
 
-    HeaderScaffold(title = "Einstellungen", actions = { Avatar(initials(account), container = c.headInk.copy(alpha = 0.14f), content = c.headInk) }) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
-            SettingRow("Konto", first = true) { Text(account, color = c.ink2, fontWeight = FontWeight.Bold) }
-            SettingRow("Hinweise bei Änderungen", sub = if (canPost) "Zuweisungen, verschobene Karten, Fristen" else "Android blockiert Benachrichtigungen – zum Erlauben antippen") {
-                Switch(state.notificationsEnabled && canPost, { on ->
+    SystemBarIcons(c.head, MaterialTheme.colorScheme.background)
+    Column(Modifier.fillMaxSize().background(c.head).statusBarsPadding()) {
+        Row(Modifier.padding(start = 10.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconBtn(R.drawable.ic_back, "Zurück zu den Boards", c.headInk, onBack)
+        }
+        Text(
+            "Einstellungen", color = c.headInk, maxLines = 1,
+            style = MaterialTheme.typography.headlineLarge.copy(fontSize = 42.sp, lineHeight = 44.sp),
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 14.dp),
+        )
+        Column(
+            Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(MaterialTheme.colorScheme.background)
+                .verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 36.dp),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 20.dp)) {
+                Text("Darstellung", fontSize = 16.5.sp)
+                val modes = listOf("System", "Light", "Dark")
+                Pickr(listOf("Automatisch", "Hell", "Dunkel"), modes.indexOf(state.themeMode).coerceAtLeast(0), { onChange { s -> s.copy(themeMode = modes[it]) } }, Modifier.padding(top = 10.dp))
+            }
+            Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 20.dp)) {
+                Text("Palette", fontSize = 16.5.sp)
+                val palettes = listOf(PALETTE_GRAPHITE, PALETTE_OLIVE)
+                Pickr(
+                    listOf("Graphit + Papier", "Olive + Sand"), palettes.indexOf(state.palette).coerceAtLeast(0),
+                    { i -> onChange { s -> s.copy(palette = palettes[i], colorsDark = emptyMap(), colorsLight = emptyMap()) } }, Modifier.padding(top = 10.dp),
+                )
+            }
+            SettingRow("Hinweise bei Änderungen", sub = if (canPost) "Kommentare, Zuweisungen, Verschiebungen" else "Android blockiert Benachrichtigungen, zum Erlauben antippen", first = true) {
+                DeckToggle(state.notificationsEnabled && canPost, { on ->
                     if (on && !canPost) {
                         if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                         else openAppNotificationSettings(context)
@@ -84,57 +115,41 @@ fun SettingsScreen(
                 })
             }
             SettingRow("Hintergrund-Abgleich", sub = "Prüft regelmäßig auf Änderungen") {
-                Switch(state.syncEnabled, { on -> onChange { it.copy(syncEnabled = on) } })
+                DeckToggle(state.syncEnabled, { on -> onChange { it.copy(syncEnabled = on) } })
             }
-            Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(15, 30, 60).forEach { min ->
-                    FilterChip(
-                        selected = state.intervalMinutes == min,
-                        onClick = { onChange { it.copy(intervalMinutes = min) } },
-                        label = { Text("$min Min") },
-                        enabled = state.syncEnabled,
-                    )
-                }
-            }
-            SettingRow("Darstellung") {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Dark" to "Dunkel", "Light" to "Hell", "System" to "System").forEach { (mode, label) ->
-                        FilterChip(selected = state.themeMode == mode, onClick = { onChange { it.copy(themeMode = mode) } }, label = { Text(label) })
-                    }
-                }
-            }
+            val intervals = listOf(15, 30, 60)
+            Pickr(
+                intervals.map { "$it Min" }, intervals.indexOf(state.intervalMinutes).coerceAtLeast(0),
+                { onChange { s -> s.copy(intervalMinutes = intervals[it]) } }, Modifier.padding(vertical = 10.dp).alpha(if (state.syncEnabled) 1f else 0.5f),
+            )
+            SettingRow("Konto", sub = account) {}
 
             ColorEditor(state, darkNow, onChange)
 
             HorizontalDivider(color = c.line, modifier = Modifier.padding(top = 14.dp))
             UpdateSection()
             HorizontalDivider(color = c.line, modifier = Modifier.padding(top = 14.dp))
-            SettingRow("Akku") {}
-            Text(
-                "Samsung (One UI) verzögert Hintergrundjobs gern. Nimm die App von der Akku-Optimierung aus, damit Benachrichtigungen pünktlich kommen.",
-                color = c.ink2, fontSize = 14.sp,
-            )
-            OutlinedButton(
-                onClick = { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 48.dp),
-                shape = RoundedCornerShape(16.dp),
-            ) { Text("Akku-Einstellungen öffnen") }
-            OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 24.dp).heightIn(min = 48.dp), shape = RoundedCornerShape(16.dp)) { Text("Abmelden") }
+            SettingRow("Akku", sub = "Samsung (One UI) verzögert Hintergrundjobs gern. Nimm die App von der Akku-Optimierung aus, damit Hinweise pünktlich kommen.") {}
+            OutlineButton("Akku-Einstellungen öffnen", { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, Modifier.padding(top = 10.dp))
+            OutlineButton("Abmelden", onLogout, Modifier.padding(top = 12.dp))
         }
     }
 }
 
-/** Zeile wie im Entwurf: Trennlinie oben, Beschriftung links, Wert/Schalter rechts, mindestens 52 dp hoch. */
+/** Zeile wie im Entwurf: mindestens 68 dp, Trennlinie unten, Beschriftung links, Wert oder Schalter rechts. */
 @Composable
 private fun SettingRow(title: String, sub: String? = null, first: Boolean = false, trailing: @Composable () -> Unit) {
-    if (!first) HorizontalDivider(color = DeckTheme.colors.line)
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = 4.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 15.sp)
-            if (sub != null) Text(sub, fontSize = 12.5.sp, color = DeckTheme.colors.ink2)
+            Text(title, fontSize = 16.5.sp)
+            if (sub != null) Text(sub, fontSize = 13.5.sp, color = DeckTheme.colors.ink2, lineHeight = 18.sp)
         }
         trailing()
     }
+    HorizontalDivider(color = DeckTheme.colors.line)
 }
 
 /**
@@ -146,7 +161,7 @@ private fun ColorEditor(state: SettingsState, dark: Boolean, onChange: ((Setting
     val c = DeckTheme.colors
     var key by rememberSaveable { mutableStateOf("accent") }
     val overrides = if (dark) state.colorsDark else state.colorsLight
-    val tokens = applyOverrides(baseTokens(dark), overrides, dark)
+    val tokens = applyOverrides(baseTokens(dark, state.palette), overrides, dark)
     val current = when (key) {
         "head" -> tokens.head; "bg" -> tokens.bg; "surface" -> tokens.surface
         "ink" -> tokens.ink; "ink2" -> tokens.ink2; else -> tokens.accent
@@ -156,13 +171,25 @@ private fun ColorEditor(state: SettingsState, dark: Boolean, onChange: ((Setting
         if (dark) s.copy(colorsDark = m) else s.copy(colorsLight = m)
     }
 
-    HorizontalDivider(color = c.line)
-    Text("Farben selbst einstellen", fontSize = 15.sp, modifier = Modifier.padding(top = 14.dp))
+    Text("Farben selbst einstellen", fontSize = 16.5.sp, modifier = Modifier.padding(top = 22.dp, start = 4.dp))
     Text("Gilt für den aktuellen Modus (${if (dark) "Dunkel" else "Hell"}). Änderungen siehst du sofort.", color = c.ink2, fontSize = 12.5.sp, modifier = Modifier.padding(bottom = 8.dp))
 
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         editableTokens.forEach { (k, label) ->
-            FilterChip(selected = key == k, onClick = { key = k }, label = { Text(label) })
+            val on = key == k
+            val swatch = when (k) {
+                "head" -> tokens.head; "bg" -> tokens.bg; "surface" -> tokens.surface
+                "ink" -> tokens.ink; "ink2" -> tokens.ink2; else -> tokens.accent
+            }
+            Row(
+                Modifier.heightIn(min = 46.dp).clip(RoundedCornerShape(13.dp)).background(if (on) c.sunk else c.sunk.copy(alpha = 0.5f))
+                    .border(if (on) 2.dp else 0.dp, if (on) MaterialTheme.colorScheme.onBackground else Color.Transparent, RoundedCornerShape(13.dp))
+                    .clickable { key = k }.padding(6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(swatch).border(1.dp, Color.Gray.copy(alpha = 0.5f), RoundedCornerShape(9.dp)))
+                Text(label, fontSize = 14.sp, modifier = Modifier.padding(end = 8.dp))
+            }
         }
     }
 
@@ -185,7 +212,16 @@ private fun ColorEditor(state: SettingsState, dark: Boolean, onChange: ((Setting
     val b = contrastRatio(tokens.accentInk, tokens.accent)
     Text("Text auf Hintergrund: ${"%.1f".format(a)}:1" + if (a < 4.5f) " (zu schwach, Ziel 4,5)" else "", color = if (a < 4.5f) Color(0xFFD0473A) else c.ink2, fontSize = 12.5.sp, fontWeight = if (a < 4.5f) FontWeight.SemiBold else FontWeight.Normal)
     Text("Schrift auf Akzent: ${"%.1f".format(b)}:1" + if (b < 4.5f) " (zu schwach, Ziel 4,5)" else "", color = if (b < 4.5f) Color(0xFFD0473A) else c.ink2, fontSize = 12.5.sp, fontWeight = if (b < 4.5f) FontWeight.SemiBold else FontWeight.Normal)
-    TextButton(onClick = { onChange { s -> if (dark) s.copy(colorsDark = emptyMap()) else s.copy(colorsLight = emptyMap()) } }) { Text("Zurücksetzen") }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val copied = androidx.compose.ui.platform.LocalContext.current
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        TextButton(onClick = {
+            val line = { m: Map<String, String> -> editableTokens.joinToString("; ") { (k, _) -> "--$k: ${m[k] ?: "(Standard)"}" } }
+            clipboard.setText(androidx.compose.ui.text.AnnotatedString("light: ${line(state.colorsLight)}\ndark: ${line(state.colorsDark)}"))
+            android.widget.Toast.makeText(copied, "Farbwerte kopiert", android.widget.Toast.LENGTH_SHORT).show()
+        }) { Text("Werte kopieren") }
+        TextButton(onClick = { onChange { s -> if (dark) s.copy(colorsDark = emptyMap()) else s.copy(colorsLight = emptyMap()) } }) { Text("Zurücksetzen") }
+    }
 }
 
 @Composable
