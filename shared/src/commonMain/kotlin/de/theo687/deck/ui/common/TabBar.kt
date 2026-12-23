@@ -46,8 +46,8 @@ import androidx.compose.ui.unit.sp
 import de.theo687.deck.ui.theme.DeckTheme
 
 /**
- * Um so viel darf der freie Raum unter den Reitern (16 dp) in den unteren Systemabstand ragen.
- * iOS hält unter dem Home-Balken viel frei, ohne das wird der Rand zu hoch.
+ * Um so viel rückt die Leiste in den unteren Systemabstand hinein. Unter den Reitern sind 16 dp frei;
+ * iOS hält für den Home-Balken 34 pt frei, ohne Überlappung wird der Rand zu hoch.
  */
 internal expect val tabBarInsetOverlap: Dp
 
