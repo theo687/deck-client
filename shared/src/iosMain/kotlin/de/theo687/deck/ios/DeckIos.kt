@@ -8,8 +8,8 @@ import androidx.room.Room
 import de.theo687.deck.DeckRoot
 import de.theo687.deck.DeckUiPlatform
 import de.theo687.deck.MainViewModel
+import de.theo687.deck.data.Accounts
 import de.theo687.deck.data.KeyValueStore
-import de.theo687.deck.data.auth.CredentialStorage
 import de.theo687.deck.data.local.DeckDatabase
 import de.theo687.deck.data.local.createDeckDatabase
 import de.theo687.deck.ui.common.BackDispatcher
@@ -21,29 +21,35 @@ import platform.UIKit.UIViewController
 /** Einstiegspunkt für die Swift-Hülle. Genau eine Instanz pro Prozess. */
 class DeckIos(
     private val host: IosHost,
-    credentials: CredentialStorage,
     settingsStore: KeyValueStore,
     metaStore: KeyValueStore,
-    databasePath: String,
+    private val databasePath: String,
 ) {
-    private val database = createDeckDatabase(Room.databaseBuilder<DeckDatabase>(name = databasePath))
-    private val platform = IosDeckPlatform(host, credentials, settingsStore, metaStore, database.dao())
+    private val databases = mutableMapOf<Int, DeckDatabase>()
+    private val platform = IosDeckPlatform(host, settingsStore, metaStore, ::dao)
+    private val accounts = Accounts(platform)
     private val viewModel by lazy { MainViewModel(platform) }
     private val scope = MainScope()
     private val meta = metaStore
 
     init {
-        platform.scheduleSync(platform.settings.load(), loggedIn = credentials.load() != null)
+        platform.scheduleSync(platform.settings.load(), loggedIn = accounts.active() != null)
     }
+
+    /** Je Konto eine Datenbank neben der bisherigen deck.db. Nur vom Hauptthread aufgerufen. */
+    private fun dao(slot: Int) = databases.getOrPut(slot) {
+        val path = if (slot == 0) databasePath else databasePath.removeSuffix(".db") + "_$slot.db"
+        createDeckDatabase(Room.databaseBuilder<DeckDatabase>(name = path))
+    }.dao()
 
     /** Abgleich aus einem iOS-Hintergrundfenster; die Rückgabe bricht ihn ab, wenn die Zeit ausläuft. */
     fun backgroundRefresh(done: (Boolean) -> Unit): () -> Unit {
         // iOS führt jeden Auftrag nur einmal aus, also gleich den nächsten einplanen.
-        platform.scheduleSync(platform.settings.load(), loggedIn = platform.credentials.load() != null)
+        platform.scheduleSync(platform.settings.load(), loggedIn = accounts.active() != null)
         val job = scope.launch {
             var success = false
             try {
-                success = runCatching { backgroundSync(platform, host) }.getOrDefault(false)
+                success = runCatching { backgroundSync(platform, accounts, host) }.getOrDefault(false)
             } finally {
                 done(success)
             }

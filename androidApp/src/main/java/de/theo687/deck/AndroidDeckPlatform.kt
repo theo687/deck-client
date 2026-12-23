@@ -3,6 +3,7 @@ package de.theo687.deck
 import android.content.Intent
 import androidx.core.content.FileProvider
 import de.theo687.deck.data.DeckRepository
+import de.theo687.deck.data.auth.CredentialStore
 import de.theo687.deck.data.local.CardEntity
 import de.theo687.deck.data.remote.AttachmentDto
 import de.theo687.deck.data.sync.SettingsState
@@ -13,10 +14,10 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 class AndroidDeckPlatform(private val app: DeckApp) : DeckPlatform {
-    override val credentials get() = app.credentialStore
+    override fun credentials(slot: Int) = CredentialStore(app, slot)
     override val settings get() = app.settings
     override val meta get() = app.metaStore
-    override val dao get() = app.database.dao()
+    override fun dao(slot: Int) = app.database(slot).dao()
 
     override fun scheduleSync(settings: SettingsState, loggedIn: Boolean) = SyncScheduler.apply(app, settings, loggedIn)
 

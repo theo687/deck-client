@@ -42,10 +42,11 @@ class BoardWidgetConfigActivity : ComponentActivity() {
         if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) { finish(); return }
         val app = application as DeckApp
         val settings = app.settings.load()
+        val slot = app.accounts.active()?.slot ?: 0
         setContent {
             val scope = rememberCoroutineScope()
             val boards by produceState(emptyList<de.theo687.deck.data.local.BoardEntity>()) {
-                value = app.database.dao().allBoards().sortedBy { it.title.lowercase() }
+                value = app.accounts.look(slot).apply(app.accounts.dao(slot).allBoards().sortedBy { it.title.lowercase() })
             }
             DeckTheme(mode = runCatching { ThemeMode.valueOf(settings.themeMode) }.getOrDefault(ThemeMode.Dark), palette = settings.palette) {
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
@@ -57,7 +58,7 @@ class BoardWidgetConfigActivity : ComponentActivity() {
                                 b.title, color = OnPastel, fontSize = 22.sp, style = MaterialTheme.typography.titleLarge,
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(20.dp)).background(boardColor(b.color, i))
                                     .clickable {
-                                        app.meta.edit().putLong(boardPrefKey(widgetId), b.id).apply()
+                                        app.meta.edit().putLong(boardPrefKey(widgetId), b.id).putInt(accountPrefKey(widgetId), slot).apply()
                                         scope.launch {
                                             updateWidgets(applicationContext)
                                             setResult(Activity.RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))

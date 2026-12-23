@@ -3,7 +3,6 @@ package de.theo687.deck.ios
 import de.theo687.deck.DeckPlatform
 import de.theo687.deck.data.DeckRepository
 import de.theo687.deck.data.KeyValueStore
-import de.theo687.deck.data.auth.CredentialStorage
 import de.theo687.deck.data.local.CardEntity
 import de.theo687.deck.data.local.DeckDao
 import de.theo687.deck.data.remote.AttachmentDto
@@ -18,12 +17,13 @@ import kotlinx.io.files.SystemFileSystem
 
 internal class IosDeckPlatform(
     private val host: IosHost,
-    override val credentials: CredentialStorage,
     settingsStore: KeyValueStore,
     override val meta: KeyValueStore,
-    override val dao: DeckDao,
+    private val daoFor: (Int) -> DeckDao,
 ) : DeckPlatform {
     override val settings = AppSettings(settingsStore)
+    override fun credentials(slot: Int) = host.credentials(slot)
+    override fun dao(slot: Int) = daoFor(slot)
 
     override fun scheduleSync(settings: SettingsState, loggedIn: Boolean) {
         // Nach erfolgreicher Anmeldung liegt der Browser noch über der App.

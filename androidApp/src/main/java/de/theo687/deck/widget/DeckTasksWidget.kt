@@ -43,6 +43,7 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import de.theo687.deck.DeckApp
 import de.theo687.deck.MainActivity
+import de.theo687.deck.data.Account
 import de.theo687.deck.R
 import de.theo687.deck.ui.common.boardColor
 import de.theo687.deck.ui.common.dayOfMonth
@@ -73,14 +74,15 @@ class DeckTasksWidget : GlanceAppWidget() {
     }
 
     private suspend fun state(context: Context, app: DeckApp): TasksState {
-        val me = app.credentialStore.load()?.loginName
-        return TasksState(widgetTokens(context), if (me == null) null else load(app, me))
+        val account = app.accounts.active()
+        return TasksState(widgetTokens(context), account?.let { load(app, it) })
     }
 
-    private suspend fun load(app: DeckApp, me: String): TasksData {
-        val dao = app.database.dao()
+    private suspend fun load(app: DeckApp, account: Account): TasksData {
+        val dao = app.accounts.dao(account.slot)
+        val me = account.name
         val today = DueDay.today()
-        val groups = buildTasks(dao.taskRowsOnce(), dao.allAssignees(), setOf(me), today)
+        val groups = buildTasks(app.accounts.look(account.slot).recolor(dao.taskRowsOnce()), dao.allAssignees(), setOf(me), today)
         val open = groups.filterKeys { it != TaskGroup.Done }.values.flatten()
         val undoId = undoCandidate(app)
         val undo = undoId?.let { id -> groups[TaskGroup.Done].orEmpty().firstOrNull { it.cardId == id } }

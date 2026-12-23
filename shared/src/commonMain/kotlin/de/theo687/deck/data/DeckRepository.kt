@@ -20,6 +20,8 @@ import de.theo687.deck.data.remote.UserDto
 import de.theo687.deck.data.remote.DeckApi
 import de.theo687.deck.data.remote.DeckApiException
 import de.theo687.deck.ui.tasks.isDoneStack
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.datetime.Clock
 import kotlinx.io.IOException
 
@@ -38,8 +40,11 @@ class DeckRepository(
     private val meta: KeyValueStore,
     private val me: String,
 ) {
-    val boards = dao.observeBoards()
-    val taskRows = dao.observeTaskRows()
+    private val look = MutableStateFlow(BoardLook.load(meta))
+
+    /** Boards und Aufgaben mit der eigenen Reihenfolge und den eigenen Farben ([BoardLook]). */
+    val boards = combine(dao.observeBoards(), look) { boards, l -> l.apply(boards) }
+    val taskRows = combine(dao.observeTaskRows(), look) { rows, l -> l.recolor(rows) }
     val assignees = dao.observeAssignees()
     val pendingCount = dao.observePendingCount()
     val boardStats = dao.observeBoardStats()
@@ -47,6 +52,17 @@ class DeckRepository(
     val unreadEvents = dao.observeUnreadEvents()
 
     suspend fun markEventsRead() = dao.markEventsRead()
+
+    val boardColors: Map<Long, String> get() = look.value.colors
+
+    fun setBoardColor(boardId: Long, color: String?) = setLook(look.value.withColor(boardId, color))
+
+    fun moveBoard(shown: List<Long>, boardId: Long, delta: Int) = setLook(look.value.moved(shown, boardId, delta))
+
+    private fun setLook(next: BoardLook) {
+        next.save(meta)
+        look.value = next
+    }
 
     fun stacks(boardId: Long) = dao.observeStacks(boardId)
     fun boardCards(boardId: Long) = dao.observeBoardCards(boardId)
@@ -243,5 +259,12 @@ class DeckRepository(
         const val KIND_UPDATE = "UPDATE"
         private const val KEY_DONE_FIELD = "server_has_done_field"
         private const val KEY_NC_LAST = "nc_last_notification_id"
+
+        /** Setzt alle Merkwerte eines abgemeldeten Kontos zurück. */
+        fun forget(meta: KeyValueStore) {
+            meta.putBoolean(KEY_DONE_FIELD, false)
+            meta.putLong(KEY_NC_LAST, -1L)
+            BoardLook().save(meta)
+        }
     }
 }

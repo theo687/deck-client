@@ -36,6 +36,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import de.theo687.deck.data.Account
+import de.theo687.deck.ui.common.Avatar
+import de.theo687.deck.ui.common.initials
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,7 +79,10 @@ class SettingsPlatform(
 fun SettingsScreen(
     platform: SettingsPlatform,
     state: SettingsState,
-    account: String,
+    account: Account?,
+    accounts: List<Account>,
+    onSwitchAccount: (Int) -> Unit,
+    onAddAccount: () -> Unit,
     darkNow: Boolean,
     onBack: () -> Unit,
     onChange: ((SettingsState) -> SettingsState) -> Unit,
@@ -123,14 +132,32 @@ fun SettingsScreen(
                 intervals.map { "$it Min" }, intervals.indexOf(state.intervalMinutes).coerceAtLeast(0),
                 { onChange { s -> s.copy(intervalMinutes = intervals[it]) } }, Modifier.padding(vertical = 10.dp).alpha(if (state.syncEnabled) 1f else 0.5f),
             )
-            SettingRow("Konto", sub = account) {}
+            Text(if (accounts.size > 1) "Konten" else "Konto", fontSize = 16.5.sp, modifier = Modifier.padding(start = 4.dp, top = 14.dp))
+            accounts.forEach { a ->
+                val active = a.slot == account?.slot
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 68.dp).clickable(enabled = !active, role = Role.RadioButton) { onSwitchAccount(a.slot) }
+                        .semantics { selected = active }.padding(horizontal = 4.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Avatar(initials(a.name), size = 36.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(a.name, fontSize = 16.5.sp)
+                        Text(a.host, fontSize = 13.5.sp, color = c.ink2)
+                    }
+                    Text(if (active) "Aktiv" else "Wechseln", fontSize = 13.5.sp, color = if (active) c.ok else c.ink2, fontWeight = FontWeight.SemiBold)
+                }
+                HorizontalDivider(color = c.line)
+            }
+            OutlineButton("Konto hinzufügen", onAddAccount, Modifier.padding(top = 12.dp, bottom = 14.dp))
+            HorizontalDivider(color = c.line)
 
             ColorEditor(state, darkNow, onChange, platform.onColorsCopied)
 
             HorizontalDivider(color = c.line, modifier = Modifier.padding(top = 14.dp))
             platform.updates()
             platform.battery()
-            OutlineButton("Abmelden", onLogout, Modifier.padding(top = 12.dp))
+            OutlineButton(if (accounts.size > 1) "Von ${account?.name.orEmpty()} abmelden" else "Abmelden", onLogout, Modifier.padding(top = 12.dp))
         }
     }
 }
