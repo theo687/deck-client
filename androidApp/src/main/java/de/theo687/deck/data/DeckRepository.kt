@@ -169,9 +169,10 @@ class DeckRepository(
         runCatching { flushQueue() }
     }
 
-    suspend fun createCard(boardId: Long, stackId: Long, title: String) {
-        api.createCard(boardId, stackId, title.trim())
+    suspend fun createCard(boardId: Long, stackId: Long, title: String, dueEpochDay: Long? = null) {
+        val created = api.createCard(boardId, stackId, title.trim())
         refresh()
+        if (dueEpochDay != null) updateCard(created.id, title, "", dueEpochDay)
     }
 
     /** Nur online: legt die Spalte „Erledigt“ an. */

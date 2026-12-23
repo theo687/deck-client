@@ -97,13 +97,13 @@ private fun Tokens.toScheme(dark: Boolean) = if (dark) {
     )
 }
 
-/** Eckenradien aus dem Entwurf: Karten 20, Buttons und Felder 16, kleine Elemente 12. */
+/** Eckenradien aus dem Entwurf: Karten 18, Boards 20, Buttons 17, Felder 15, Blätter 26. */
 private val DeckShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(26.dp),
+    extraLarge = RoundedCornerShape(26.dp),
 )
 
 private val LocalDeckColors = staticCompositionLocalOf { baseTokens(true).toDeckColors() }

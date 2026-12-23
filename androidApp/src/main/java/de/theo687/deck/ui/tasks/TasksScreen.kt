@@ -1,11 +1,14 @@
 package de.theo687.deck.ui.tasks
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,50 +18,63 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.theo687.deck.R
 import de.theo687.deck.TasksUi
-import de.theo687.deck.ui.common.RefreshBox
+import de.theo687.deck.ui.boards.CardFace
 import de.theo687.deck.ui.common.Avatar
-import de.theo687.deck.ui.common.DeckCard
 import de.theo687.deck.ui.common.DeckIcon
 import de.theo687.deck.ui.common.GroupLabel
-import de.theo687.deck.ui.common.HeaderMeta
-import de.theo687.deck.ui.common.HeaderPill
 import de.theo687.deck.ui.common.HeaderScaffold
+import de.theo687.deck.ui.common.MeButton
+import de.theo687.deck.ui.common.RefreshBox
 import de.theo687.deck.ui.common.Skeletons
 import de.theo687.deck.ui.common.StateBlock
-import de.theo687.deck.ui.common.formatDay
-import de.theo687.deck.ui.common.initials
-import de.theo687.deck.ui.boards.boardColor
+import de.theo687.deck.ui.common.boardColor
+import de.theo687.deck.ui.common.dayOfMonth
+import de.theo687.deck.ui.common.dealIn
+import de.theo687.deck.ui.common.relDay
+import de.theo687.deck.ui.common.weekStart
+import de.theo687.deck.ui.common.weekdayShort
 import de.theo687.deck.ui.theme.DeckTheme
+import de.theo687.deck.ui.theme.Fraunces
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
+/**
+ * Aufgaben: die Woche als Streifen (Farbstriche je Board), Personenfilter als Chips und die Karten nach Frist
+ * gruppiert, mit Kalenderblatt. Abhaken per Kreis rechts oder per Wisch nach rechts.
+ */
 @Composable
 fun TasksScreen(
     ui: TasksUi,
@@ -69,110 +85,155 @@ fun TasksScreen(
     onToggle: (String) -> Unit,
     onTick: (Long) -> Unit,
     onOpen: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val c = DeckTheme.colors
-    val open = ui.groups.filterKeys { it != TaskGroup.Done }.values.flatten()
-    val late = ui.groups[TaskGroup.Overdue].orEmpty().size
     val today = LocalDate.now().toEpochDay()
+    var day by rememberSaveable { mutableStateOf<Long?>(null) }
+    val open = ui.groups.filterKeys { it != TaskGroup.Done }.values.flatten()
+    val week = weekStart(today)
 
     HeaderScaffold(
-        title = "Meine Aufgaben",
-        actions = { Avatar(initials(me), container = c.headInk.copy(alpha = 0.14f), content = c.headInk) },
+        title = "Aufgaben",
+        actions = { MeButton(me, onOpenSettings) },
         header = {
-            HeaderMeta(R.drawable.ic_check_circle, "Offen: ${open.size} · aus ${open.map { it.boardTitle }.distinct().size} Boards")
-            HeaderMeta(R.drawable.ic_calendar, "Überfällig: $late")
-            var menu by rememberSaveable { mutableStateOf(false) }
-            val names = ui.people.filter { it.uid in ui.selected }.map { if (it.uid == me) "Ich" else it.name }
-            Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp)) {
-                HeaderPill(
-                    when {
-                        names.isEmpty() -> "Filter"
-                        names.size == 1 -> "Filter · ${names[0]}"
-                        else -> "Filter · ${names.size} Personen"
-                    },
-                    onClick = { menu = true }, selected = names.size > 1 || (names.size == 1 && names[0] != "Ich"),
-                )
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    Text("Aufgaben anzeigen von", color = c.ink2, fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-                    ui.people.forEach { p ->
-                        val on = p.uid in ui.selected
-                        DropdownMenuItem(
-                            text = { Text(if (p.uid == me) "Ich" else p.name, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal) },
-                            leadingIcon = { Checkbox(checked = on, onCheckedChange = null) },
-                            onClick = { onToggle(p.uid) },
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        )
+            Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                (0L..6L).forEach { i ->
+                    val d = week + i
+                    val list = open.filter { it.dueEpochDay == d }
+                    WeekDay(d, d == today, day == d, list.take(3).map { boardColor(it.boardColor, it.boardId.toInt()) }, list.size, Modifier.weight(1f)) {
+                        day = if (day == d) null else d
                     }
-                    Text("Nur Boards mit deinem Zugriff", color = c.ink2, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ui.people.forEach { p ->
+                    PersonChip(if (p.uid == me) "Ich" else p.name, p.name, p.uid in ui.selected) { onToggle(p.uid) }
                 }
             }
         },
     ) {
+        val listPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 36.dp)
         when {
             ui.groups.isEmpty() && loading -> Skeletons()
-            ui.groups.isEmpty() && error != null -> StateBlock(R.drawable.ic_wifi, "Keine Verbindung", "Dein Server antwortet nicht. Deine zuletzt geladenen Aufgaben bleiben lesbar.", "Erneut versuchen" to onRetry)
-            ui.groups.isEmpty() -> StateBlock(R.drawable.ic_check_circle, "Nichts zugewiesen", "Für die gewählten Personen gibt es in deinen Boards keine Aufgaben.")
-            else -> RefreshBox(loading, onRetry) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 24.dp)) {
-                if (open.isEmpty()) item("all-done") { StateBlock(R.drawable.ic_check_circle, "Alles erledigt") }
-                var first = true
-                ui.groups.forEach { (group, list) ->
-                    item(key = "h-$group") {
-                        GroupLabel(group.label, Modifier.padding(top = if (first) 0.dp else 0.dp), color = if (group == TaskGroup.Overdue) c.err else c.ink2)
-                    }
-                    first = false
-                    items(list, key = { it.cardId }) { t ->
-                        TaskRow(t, today, showPeople = ui.selected.size > 1, modifier = Modifier.animateItem(), onTick = { onTick(t.cardId) }, onOpen = { onOpen(t.cardId) })
+            ui.groups.isEmpty() && error != null -> StateBlock(R.drawable.ic_wifi, "Keine Verbindung", "Dein Server antwortet nicht. Zuletzt geladene Aufgaben bleiben lesbar.", "Erneut versuchen" to onRetry)
+            ui.groups.isEmpty() -> StateBlock(R.drawable.ic_check_circle, "Nichts zugewiesen", "Sobald dir jemand eine Karte zuweist, erscheint sie hier, egal in welchem Board.")
+            else -> RefreshBox(loading, onRetry) {
+                val showPeople = ui.selected.size > 1
+                val picked = day
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding) {
+                    if (picked != null) {
+                        val list = open.filter { it.dueEpochDay == picked }
+                        item("day") { GroupLabel(relDay(picked, today).replaceFirstChar { it.uppercase() }, first = true) }
+                        if (list.isEmpty()) item("none") { StateBlock(R.drawable.ic_check_circle, "Nichts fällig", "Tippe den Tag noch einmal an, um alle Aufgaben zu sehen.") }
+                        itemsIndexed(list, key = { _, t -> "d-${t.cardId}" }) { n, t -> TaskRow(t, today, showPeople, Modifier.animateItem().dealIn(n), { onTick(t.cardId) }, { onOpen(t.cardId) }) }
+                    } else {
+                        if (open.isEmpty()) item("all-done") { StateBlock(R.drawable.ic_check_circle, "Alles erledigt", "Neue Aufgaben erscheinen hier von selbst.") }
+                        var first = true
+                        var n = 0
+                        ui.groups.forEach { (group, list) ->
+                            val isFirst = first
+                            item(key = "h-$group") { GroupLabel(group.label, count = list.size, first = isFirst, color = if (group == TaskGroup.Overdue) c.err else MaterialTheme.colorScheme.onBackground) }
+                            first = false
+                            itemsIndexed(list, key = { _, t -> t.cardId }) { i, t ->
+                                TaskRow(t, today, showPeople, Modifier.animateItem().dealIn(n + i), { onTick(t.cardId) }, { onOpen(t.cardId) })
+                            }
+                            n += list.size
+                        }
+                        item("note") { Text("Nur Karten aus Boards, auf die du Zugriff hast.", color = c.ink2, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(top = 20.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
                     }
                 }
-            } }
+            }
         }
     }
 }
 
 @Composable
+private fun WeekDay(day: Long, isToday: Boolean, selected: Boolean, colors: List<Color>, count: Int, modifier: Modifier, onClick: () -> Unit) {
+    val c = DeckTheme.colors
+    val ink = if (selected) c.head else c.headInk
+    Column(
+        modifier.heightIn(min = 78.dp).clip(RoundedCornerShape(14.dp))
+            .background(if (selected) c.headInk else if (isToday) c.headInk.copy(alpha = 0.14f) else Color.Transparent)
+            .clickable(role = Role.Button, onClick = onClick).padding(top = 8.dp, bottom = 7.dp)
+            .semantics { this.selected = selected; contentDescription = "${weekdayShort(day)} ${dayOfMonth(day)}., $count fällig" },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Text(weekdayShort(day), color = ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.alpha(0.75f))
+        Text(dayOfMonth(day).toString(), color = ink, fontFamily = Fraunces, fontSize = 23.sp, fontWeight = FontWeight.Medium, lineHeight = 26.sp)
+        Column(Modifier.width(20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            colors.forEach { Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(it)) }
+        }
+    }
+}
+
+@Composable
+private fun PersonChip(label: String, fullName: String, selected: Boolean, onClick: () -> Unit) {
+    val c = DeckTheme.colors
+    val ink = if (selected) c.head else c.headInk
+    val shape = RoundedCornerShape(99.dp)
+    Row(
+        Modifier.height(44.dp).clip(shape).background(if (selected) c.headInk else Color.Transparent)
+            .border(1.5.dp, c.headInk.copy(alpha = 0.32f), shape)
+            .clickable(role = Role.Button, onClick = onClick).padding(start = 6.dp, end = 15.dp)
+            .semantics { this.selected = selected; contentDescription = "Aufgaben von $label" },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Avatar(de.theo687.deck.ui.common.initials(fullName), container = ink.copy(alpha = 0.16f), content = ink, size = 32.dp)
+        Text(label, color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+/** Aufgabenzeile: Karte mit Kalenderblatt, Abhak-Kreis rechts; Wisch nach rechts erledigt sie. */
+@Composable
 private fun TaskRow(t: TaskItem, today: Long, showPeople: Boolean, modifier: Modifier, onTick: () -> Unit, onOpen: () -> Unit) {
     val c = DeckTheme.colors
-    Row(modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.Top) {
-        // Kreis zum Abhaken (44 dp Touch-Ziel, 26 dp sichtbar)
-        Box(
-            Modifier.padding(top = 8.dp).offset(x = (-8).dp).size(44.dp).clip(CircleShape).clickable(onClick = onTick)
-                .semantics { contentDescription = if (t.done) "Wieder öffnen" else "Als erledigt markieren"; role = Role.Button },
-            contentAlignment = Alignment.Center,
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val offset = remember { Animatable(0f) }
+    val threshold = with(density) { 110.dp.toPx() }
+    val color = boardColor(t.boardColor, t.boardId.toInt())
+    Box(modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+        // Darunter liegt die grüne Fläche „Erledigt“, die beim Wischen sichtbar wird.
+        Row(
+            Modifier.matchParentSize().clip(RoundedCornerShape(18.dp)).background(c.ok.copy(alpha = (offset.value / (threshold * 0.8f)).coerceIn(0f, 1f))).padding(start = 20.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(
-                Modifier.size(26.dp).clip(CircleShape)
-                    .background(if (t.done) c.ok else androidx.compose.ui.graphics.Color.Transparent)
-                    .border(2.dp, if (t.done) c.ok else c.ink2, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) { if (t.done) DeckIcon(R.drawable.ic_check, tint = androidx.compose.ui.graphics.Color.White, size = 16.dp) }
+            if (offset.value > 8f) {
+                DeckIcon(R.drawable.ic_check, tint = MaterialTheme.colorScheme.background, size = 22.dp)
+                Text(if (t.done) "Wieder öffnen" else "Erledigt", color = MaterialTheme.colorScheme.background, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
         }
-        DeckCard(Modifier.weight(1f), onClick = onOpen) {
-            androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) {
-                Text(
-                    t.title, fontSize = 16.sp, fontWeight = FontWeight.Medium, lineHeight = 21.sp,
-                    textDecoration = if (t.done) TextDecoration.LineThrough else null,
-                    color = if (t.done) c.ink2 else MaterialTheme.colorScheme.onSurface,
-                )
-                Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(Modifier.size(10.dp).clip(CircleShape).background(boardColor(t.boardColor, MaterialTheme.colorScheme.primary)))
-                        Text(t.boardTitle, color = c.ink2, fontSize = 13.sp, maxLines = 1)
-                    }
-                    t.dueEpochDay?.let { d ->
-                        val late = d < today && !t.done
-                        val soon = d - today in 0..1 && !t.done
-                        val tint = if (late) c.err else if (soon) c.warn else c.ink2
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            DeckIcon(R.drawable.ic_calendar, tint = tint, size = 16.dp)
-                            Text(if (late) "Überfällig · ${formatDay(d)}" else formatDay(d, today), color = tint, fontSize = 13.sp)
-                        }
-                    }
-                    if (showPeople) {
-                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-                            t.people.take(3).forEachIndexed { i, p -> Avatar(initials(p.name), small = true, modifier = Modifier.offset(x = (-6 * i).dp)) }
-                        }
-                    }
-                }
+        Box(
+            Modifier.graphicsLayer { translationX = offset.value; rotationZ = offset.value / density.density / 90f * 1f }
+                .pointerInput(t.cardId, t.done) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            scope.launch {
+                                if (offset.value > threshold) { offset.animateTo(size.width.toFloat(), androidx.compose.animation.core.tween(180)); onTick(); offset.snapTo(0f) }
+                                else offset.animateTo(0f)
+                            }
+                        },
+                        onDragCancel = { scope.launch { offset.animateTo(0f) } },
+                        onHorizontalDrag = { change, amount -> change.consume(); scope.launch { offset.snapTo((offset.value + amount).coerceAtLeast(0f)) } },
+                    )
+                },
+        ) {
+            CardFace(
+                title = t.title, due = t.dueEpochDay, done = t.done, today = today, boardColor = color, boardName = t.boardTitle,
+                people = if (showPeople) t.people.map { it.name } else emptyList(), endPadding = 48.dp, onClick = onOpen,
+            )
+            Box(
+                Modifier.align(Alignment.CenterEnd).padding(end = 6.dp).size(48.dp).clip(CircleShape)
+                    .clickable(role = Role.Checkbox, onClick = onTick)
+                    .semantics { contentDescription = "${t.title} ${if (t.done) "wieder öffnen" else "als erledigt markieren"}" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier.size(30.dp).clip(CircleShape).background(if (t.done) c.ok else Color.Transparent)
+                        .border(2.dp, if (t.done) c.ok else c.ink2, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { if (t.done) DeckIcon(R.drawable.ic_check, tint = MaterialTheme.colorScheme.background, size = 18.dp) }
             }
         }
     }

@@ -2,6 +2,7 @@ package de.theo687.deck.ui.changes
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -22,16 +22,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.theo687.deck.R
 import de.theo687.deck.data.local.ChangeEventEntity
+import de.theo687.deck.data.sync.Kind
+import de.theo687.deck.ui.common.BoardSquare
 import de.theo687.deck.ui.common.DeckIcon
 import de.theo687.deck.ui.common.GroupLabel
 import de.theo687.deck.ui.common.HeaderScaffold
-import de.theo687.deck.ui.common.IconBtn
+import de.theo687.deck.ui.common.MeButton
 import de.theo687.deck.ui.common.RefreshBox
 import de.theo687.deck.ui.common.StateBlock
+import de.theo687.deck.ui.common.boardColor
+import de.theo687.deck.ui.common.dealIn
 import de.theo687.deck.ui.theme.DeckTheme
 import java.time.Instant
 import java.time.LocalDate
@@ -51,55 +57,88 @@ private fun groupOf(createdAt: Long, today: LocalDate): String {
     }
 }
 
-/** „vor 12 Min.“ innerhalb der letzten Stunde, sonst die Uhrzeit. */
+/** „vor 12 Minuten“ innerhalb der letzten Stunde, sonst die Uhrzeit. */
 private fun whenText(createdAt: Long, now: Long): String {
     val mins = (now - createdAt) / 60_000
-    return if (mins in 0..59) (if (mins < 1) "gerade eben" else "vor $mins Min.")
+    return if (mins in 0..59) (if (mins < 1) "gerade eben" else if (mins == 1L) "vor 1 Minute" else "vor $mins Minuten")
     else Instant.ofEpochMilli(createdAt).atZone(ZoneId.systemDefault()).format(timeFmt)
 }
 
+private fun iconFor(kind: String) = when (kind) {
+    Kind.ASSIGNED, Kind.UNASSIGNED -> R.drawable.ic_user
+    Kind.MOVED -> R.drawable.ic_arrow_right
+    Kind.DONE -> R.drawable.ic_check
+    Kind.DUE -> R.drawable.ic_calendar
+    Kind.RENAMED -> R.drawable.ic_comment
+    Kind.REMOVED -> R.drawable.ic_close
+    else -> R.drawable.ic_bell
+}
+
+/** Änderungen: Ereignisse nach Tag gruppiert; Ungelesenes liegt auf einer Karte, „Alle gelesen“ steht in der ersten Gruppe. */
 @Composable
-fun ChangesScreen(events: List<ChangeEventEntity>, refreshing: Boolean, onRefresh: () -> Unit, onOpenCard: (Long) -> Unit, onReadAll: () -> Unit) {
-    val c = DeckTheme.colors
+fun ChangesScreen(
+    events: List<ChangeEventEntity>,
+    me: String,
+    boardColors: Map<String, Color>,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
+    onOpenCard: (Long) -> Unit,
+    onReadAll: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
     val today = LocalDate.now()
     val now = System.currentTimeMillis()
-    HeaderScaffold(
-        title = "Änderungen",
-        actions = { IconBtn(R.drawable.ic_read_all, "Alle als gelesen markieren", c.headInk, onReadAll) },
-    ) {
+    val anyUnread = events.any { !it.isRead }
+    HeaderScaffold(title = "Änderungen", actions = { MeButton(me, onOpenSettings) }) {
         if (events.isEmpty()) {
-            StateBlock(R.drawable.ic_bell, "Alles im Blick", "Sobald jemand eine Karte ändert oder dir etwas zuweist, steht es hier.")
+            StateBlock(R.drawable.ic_check_circle, "Alles im Blick", "Ändert jemand eine Karte oder weist dir etwas zu, steht es hier.")
         } else {
-            RefreshBox(refreshing, onRefresh) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 0.dp, bottom = 24.dp)) {
-                var last = ""
-                events.forEach { e ->
-                    val g = groupOf(e.createdAt, today)
-                    if (g != last) {
-                        last = g
-                        item(key = "g-$g") { GroupLabel(g, Modifier.padding(top = 4.dp)) }
+            RefreshBox(refreshing, onRefresh) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 36.dp)) {
+                    var last = ""
+                    var n = 0
+                    events.forEach { e ->
+                        val g = groupOf(e.createdAt, today)
+                        if (g != last) {
+                            val first = last.isEmpty()
+                            last = g
+                            item(key = "g-$g") {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                                    GroupLabel(g, first = first, modifier = Modifier.weight(1f))
+                                    if (first && anyUnread) Text(
+                                        "Alle gelesen", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline,
+                                        modifier = Modifier.heightIn(min = 44.dp).clickable(onClick = onReadAll).padding(horizontal = 4.dp).padding(top = 12.dp),
+                                    )
+                                }
+                            }
+                        }
+                        val i = n++
+                        item(key = e.id) { EventRow(e, now, boardColors[e.boardTitle] ?: boardColor(null, e.boardTitle.hashCode()), Modifier.animateItem().dealIn(i), onOpenCard) }
                     }
-                    item(key = e.id) { EventRow(e, now, onOpenCard) }
                 }
-            } }
+            }
         }
     }
 }
 
 @Composable
-private fun EventRow(e: ChangeEventEntity, now: Long, onOpenCard: (Long) -> Unit) {
+private fun EventRow(e: ChangeEventEntity, now: Long, color: Color, modifier: Modifier, onOpenCard: (Long) -> Unit) {
     val c = DeckTheme.colors
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp))
-            .clickable(enabled = e.cardId != null) { e.cardId?.let(onOpenCard) }.padding(horizontal = 4.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.Top,
+        modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(18.dp))
+            .background(if (e.isRead) Color.Transparent else MaterialTheme.colorScheme.surface)
+            .clickable(enabled = e.cardId != null) { e.cardId?.let(onOpenCard) }.padding(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.padding(top = 8.dp).size(9.dp).clip(CircleShape).background(if (e.isRead) Color.Transparent else MaterialTheme.colorScheme.primary))
-        Box(Modifier.padding(start = 12.dp).size(36.dp).clip(CircleShape).background(c.accentSoft), contentAlignment = Alignment.Center) {
-            DeckIcon(R.drawable.ic_bell, tint = MaterialTheme.colorScheme.primary, size = 18.dp)
+        Box(Modifier.size(42.dp).clip(CircleShape).background(c.accentSoft), contentAlignment = Alignment.Center) {
+            DeckIcon(iconFor(e.kind), tint = MaterialTheme.colorScheme.onSurface, size = 20.dp)
         }
-        Column(Modifier.padding(start = 12.dp)) {
-            Text(e.text, fontSize = 15.sp, lineHeight = 21.sp)
-            Text("${e.boardTitle} · ${whenText(e.createdAt, now)}", color = c.ink2, fontSize = 12.5.sp)
+        Column(Modifier.weight(1f)) {
+            Text(e.text, fontSize = 15.5.sp, lineHeight = 21.sp)
+            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                BoardSquare(color)
+                Text("${e.boardTitle}, ${whenText(e.createdAt, now)}", color = c.ink2, fontSize = 13.sp)
+            }
         }
     }
 }
