@@ -70,6 +70,9 @@ jobs:
           sleep 20
           xcrun simctl io "$UDID" screenshot start.png
           kill -0 "$PID"
+          # Verkleinertes Bild zusätzlich ins Log, damit es ohne Artefakt-Download prüfbar ist.
+          sips -Z 700 -s format jpeg -s formatOptions 60 start.png --out start.jpg >/dev/null
+          echo "SCREENSHOT $(base64 -i start.jpg | tr -d '\n')"
       - name: Unsignierte IPA bauen
         run: |
           xcodebuild -project iosApp/Deck.xcodeproj -scheme Deck -configuration Release \
