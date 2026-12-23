@@ -25,6 +25,7 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.coroutines.core)
             api(libs.androidx.room.runtime)
+            api(libs.kotlinx.datetime)
             implementation(libs.androidx.sqlite.bundled)
         }
         androidMain.dependencies {
