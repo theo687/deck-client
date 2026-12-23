@@ -54,11 +54,12 @@ Dieselben Schritte plus ein minifizierter Release-Build laufen in der CI (`.gith
 ```
 shared/src/commonMain/          Gemeinsamer Code für Android und iOS
 ├── kotlin/de/theo687/deck/
-│   ├── data/                   Deck-API (Ktor), Room-Datenbank, Login Flow v2, Datumslogik
+│   ├── DeckRoot.kt             App-Gerüst (Navigation), MainViewModel, DeckPlatform (Plattform-Schnittstelle)
+│   ├── data/                   Deck-API (Ktor), Room-Datenbank, Repository, Login Flow v2, Änderungserkennung
 │   └── ui/                     Compose-Oberfläche: login, boards, tasks, changes, settings, theme
 └── composeResources/           Schriften und Icons
 androidApp/src/main/java/de/theo687/deck/
-├── data/                       Repository, Sync, Benachrichtigungen, Updater, Schlüsselspeicher
+├── data/                       Hintergrund-Sync, Benachrichtigungen, Updater, Schlüsselspeicher
 ├── ui/settings/                Android-spezifische Einstellungen
 └── widget/                     Homescreen-Widgets (Glance)
 docs/                           Release-Anleitung und Schrift-Lizenzen
