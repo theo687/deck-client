@@ -4,7 +4,8 @@
 /.idea/
 .DS_Store
 /build/
-/app/build/
+/androidApp/build/
+/shared/build/
 /captures/
 .externalNativeBuild/
 .cxx/
