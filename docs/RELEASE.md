@@ -1,4 +1,4 @@
-# Release-APK bauen und signieren
+# Releases bauen und signieren
 
 Ein Release entsteht, wenn du ein Tag wie `v0.2.0` pushst (Workflow `release.yml`); Tags mit Bindestrich wie `v0.1.0-beta.1` werden automatisch als Pre-release markiert. Ohne Signatur-Secrets
 bricht der Lauf mit einer Fehlermeldung ab, weil eine unsignierte APK nicht installierbar ist. Für ein installierbares Release brauchst du einmalig einen Keystore.
@@ -34,6 +34,18 @@ git push origin v0.1.0-beta.1
 ```
 
 Die signierte APK hängt danach am GitHub-Release und lässt sich auf dem Handy installieren.
+
+## iOS: IPA und SideStore-Quelle
+
+Derselbe Tag baut nach der APK auch eine unsignierte `deck-<tag>.ipa`, hängt sie ans Release und aktualisiert die SideStore-Quelle. Secrets braucht das nicht. GitHub teilt macOS-Runner manchmal nicht zu; dann im Lauf **Re-run failed jobs** klicken.
+
+Einmalig auf dem iPhone: in SideStore unter **Sources → +** diese Adresse hinzufügen:
+
+```
+https://raw.githubusercontent.com/theo687/deck-client/sidestore/apps.json
+```
+
+Danach erscheint Deck in der Quelle, neue Releases (auch Betas) bietet SideStore als Update an. Die Quelle entsteht beim ersten Release mit IPA.
 
 ## Lokal signiert bauen
 

@@ -32,15 +32,7 @@ jobs:
             exit 1
           fi
       - name: Version aus Tag ableiten
-        run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          # versionCode: Major*1000000 + Minor*10000 + Patch*100 + Beta-Nr. (Vollversion = 99), damit Beta < Release
-          BASE="${VERSION%%-*}"
-          IFS=. read -r MAJ MIN PAT <<< "$BASE"
-          PRE=99
-          case "$VERSION" in *-*) PRE=$(echo "${VERSION#*-}" | grep -oE '[0-9]+$' || echo 0); [ "$PRE" -gt 98 ] && PRE=98 ;; esac
-          echo "DECK_VERSION_NAME=$VERSION" >> "$GITHUB_ENV"
-          echo "DECK_VERSION_CODE=$((MAJ*1000000 + MIN*10000 + ${PAT:-0}*100 + PRE))" >> "$GITHUB_ENV"
+        run: python3 scripts/release.py version "$GITHUB_REF_NAME" >> "$GITHUB_ENV"
       - name: Release-APK bauen
         env:
           DECK_KEYSTORE_PASSWORD: ${{ secrets.DECK_KEYSTORE_PASSWORD }}
@@ -56,3 +48,65 @@ jobs:
           FLAGS=""
           case "$GITHUB_REF_NAME" in *-*) FLAGS="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" "$APK" --title "$GITHUB_REF_NAME" --generate-notes $FLAGS
+
+  # Läuft nach dem Android-Release, damit ein fehlender macOS-Runner die APK nicht aufhält.
+  # Bricht dieser Job ab, reicht "Re-run failed jobs".
+  ios:
+    needs: release
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Version aus Tag ableiten
+        run: python3 scripts/release.py version "$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+      - name: Kotlin/Native-Toolchain bereitstellen
+        run: ./gradlew --no-daemon commonizeNativeDistribution
+      - name: Unsignierte IPA bauen
+        run: |
+          brew install xcodegen
+          xcodegen generate --spec iosApp/project.yml
+          xcodebuild -project iosApp/Deck.xcodeproj -scheme Deck -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build/device \
+            MARKETING_VERSION="$DECK_VERSION_BASE" CURRENT_PROJECT_VERSION="$DECK_VERSION_CODE" \
+            CODE_SIGNING_ALLOWED=NO build
+          mkdir Payload
+          cp -R build/device/Build/Products/Release-iphoneos/Deck.app Payload/
+          zip -qry "deck-$GITHUB_REF_NAME.ipa" Payload
+      - name: IPA an das Release hängen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" "deck-$GITHUB_REF_NAME.ipa" --clobber
+
+  # apps.json liegt auf dem Branch "sidestore", damit die Quell-URL immer gleich bleibt.
+  sidestore-source:
+    needs: ios
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: sidestore-source
+    steps:
+      - uses: actions/checkout@v4
+      - name: Quelle erzeugen und veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          python3 scripts/release.py source "$RUNNER_TEMP/releases.json" "$RUNNER_TEMP/apps.json"
+          mkdir "$RUNNER_TEMP/source" && cd "$RUNNER_TEMP/source"
+          git init -q -b sidestore
+          git remote add origin "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
+          if git ls-remote --exit-code --heads origin sidestore >/dev/null; then
+            git fetch -q --depth 1 origin sidestore
+            git reset -q --soft FETCH_HEAD
+          fi
+          cp "$RUNNER_TEMP/apps.json" .
+          git add apps.json
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "SideStore-Quelle für $GITHUB_REF_NAME"
+          git push -q origin sidestore

@@ -70,7 +70,7 @@ Technik: Kotlin Multiplatform, Compose Multiplatform + Material 3, Room, Ktor, W
 
 ## iOS
 
-Die iOS-App teilt Logik und Oberfläche mit Android; `iosApp/` enthält nur die Swift-Hülle. Ein Mac ist nicht nötig: **Actions → iOS (macOS) → Run workflow** baut die App und legt `Deck-unsigned.ipa` als Artefakt `deck-ios` ab. Die IPA wird auf dem iPhone mit SideStore signiert und installiert. Auf einem Mac: `xcodegen generate --spec iosApp/project.yml`, dann `iosApp/Deck.xcodeproj` öffnen.
+Die iOS-App teilt Logik und Oberfläche mit Android; `iosApp/` enthält nur die Swift-Hülle. Ein Mac ist nicht nötig: **Actions → iOS (macOS) → Run workflow** baut die App und legt `Deck-unsigned.ipa` als Artefakt `deck-ios` ab. Die IPA wird auf dem iPhone mit SideStore signiert und installiert. Releases hängen die IPA automatisch an und pflegen eine SideStore-Quelle, siehe [docs/RELEASE.md](docs/RELEASE.md). Auf einem Mac: `xcodegen generate --spec iosApp/project.yml`, dann `iosApp/Deck.xcodeproj` öffnen.
 
 ## Release
 
