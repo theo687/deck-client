@@ -8,6 +8,8 @@ data class SettingsState(
     val notificationsEnabled: Boolean = true,
     /** "Dark" (Standard, Dunkelmodus zuerst), "Light" oder "System". */
     val themeMode: String = "Dark",
+    /** "Graphite" (Graphit + Papier, Standard) oder "Olive" (Olive + Sand). */
+    val palette: String = "Graphite",
     /** Eigene Farben je Modus, z. B. {"accent": "#a9c4eb"}. */
     val colorsDark: Map<String, String> = emptyMap(),
     val colorsLight: Map<String, String> = emptyMap(),
@@ -20,12 +22,13 @@ class AppSettings(private val prefs: SharedPreferences) {
         intervalMinutes = prefs.getInt("interval", 15),
         notificationsEnabled = prefs.getBoolean("notify", true),
         themeMode = prefs.getString("theme", "Dark") ?: "Dark",
+        palette = prefs.getString("palette", "Graphite") ?: "Graphite",
         colorsDark = decode(prefs.getString("colors_dark", "")),
         colorsLight = decode(prefs.getString("colors_light", "")),
     )
 
     fun save(s: SettingsState) {
-        prefs.edit().putBoolean("sync", s.syncEnabled).putInt("interval", s.intervalMinutes).putBoolean("notify", s.notificationsEnabled).putString("theme", s.themeMode)
+        prefs.edit().putBoolean("sync", s.syncEnabled).putInt("interval", s.intervalMinutes).putBoolean("notify", s.notificationsEnabled).putString("theme", s.themeMode).putString("palette", s.palette)
             .putString("colors_dark", encode(s.colorsDark)).putString("colors_light", encode(s.colorsLight)).apply()
     }
 

@@ -2,6 +2,10 @@ package de.theo687.deck.ui.boards
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,7 +81,7 @@ fun BoardsScreen(
     onRetry: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenTasks: () -> Unit,
-    onOpen: (BoardEntity) -> Unit,
+    onOpen: (BoardEntity, androidx.compose.ui.geometry.Rect) -> Unit,
 ) {
     val c = DeckTheme.colors
     val today = LocalDate.now().toEpochDay()
@@ -104,7 +108,7 @@ fun BoardsScreen(
                         val open = openCounts[b.id] ?: 0
                         BoardDeck(
                             b, i, open, nextCards[b.id], newCounts[b.title] ?: 0, today,
-                            Modifier.dealIn(i), onClick = { onOpen(b) },
+                            Modifier.dealIn(i), onClick = { r -> onOpen(b, r) },
                         )
                     }
                 }
@@ -125,7 +129,7 @@ private fun dueText(d: DueSummary, errColor: Color): AnnotatedString = buildAnno
 @Composable
 private fun BoardDeck(
     board: BoardEntity, index: Int, open: Int, next: NextCard?, fresh: Int, today: Long,
-    modifier: Modifier, onClick: () -> Unit,
+    modifier: Modifier, onClick: (androidx.compose.ui.geometry.Rect) -> Unit,
 ) {
     val color = boardColor(board.color, index)
     val n = open.coerceAtMost(14)
@@ -133,6 +137,7 @@ private fun BoardDeck(
     val edgeLine = lerp(color, EDGE_BASE, 0.08f)
     val shape = RoundedCornerShape(20.dp)
     val label = "${board.title}, $open offen" + if (fresh > 0) ", $fresh neu" else ""
+    var bounds by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     Box(modifier.fillMaxWidth().padding(bottom = (maxOf(n - 1, 0) * 5 + 20).dp)) {
         for (k in n - 1 downTo 1) {
             Box(
@@ -142,7 +147,8 @@ private fun BoardDeck(
         }
         Column(
             Modifier.fillMaxWidth().heightIn(min = 124.dp).clip(shape).background(color)
-                .clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) { contentDescription = label }
+                .onGloballyPositioned { bounds = it.boundsInRoot() }
+                .clickable(role = Role.Button, onClick = { onClick(bounds) }).semantics(mergeDescendants = true) { contentDescription = label }
                 .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {

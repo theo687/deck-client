@@ -24,10 +24,15 @@ data class Tokens(
     val ok: Color, val warn: Color, val err: Color,
 )
 
-fun baseTokens(dark: Boolean): Tokens = if (dark) {
-    GraphiteDark.run { Tokens(Head, HeadInk, Bg, Surface, Sunk, Line, Ink, Ink2, Accent, AccentInk, AccentSoft, Ok, Warn, Err) }
-} else {
-    GraphiteLight.run { Tokens(Head, HeadInk, Bg, Surface, Sunk, Line, Ink, Ink2, Accent, AccentInk, AccentSoft, Ok, Warn, Err) }
+/** Palette-Schlüssel wie in den Einstellungen gespeichert: "Graphite" (Standard) oder "Olive". */
+const val PALETTE_GRAPHITE = "Graphite"
+const val PALETTE_OLIVE = "Olive"
+
+fun baseTokens(dark: Boolean, palette: String = PALETTE_GRAPHITE): Tokens = when {
+    palette == PALETTE_OLIVE && dark -> OliveDark.run { Tokens(Head, HeadInk, Bg, Surface, Sunk, Line, Ink, Ink2, Accent, AccentInk, AccentSoft, Ok, Warn, Err) }
+    palette == PALETTE_OLIVE -> OliveLight.run { Tokens(Head, HeadInk, Bg, Surface, Sunk, Line, Ink, Ink2, Accent, AccentInk, AccentSoft, Ok, Warn, Err) }
+    dark -> GraphiteDark.run { Tokens(Head, HeadInk, Bg, Surface, Sunk, Line, Ink, Ink2, Accent, AccentInk, AccentSoft, Ok, Warn, Err) }
+    else -> GraphiteLight.run { Tokens(Head, HeadInk, Bg, Surface, Sunk, Line, Ink, Ink2, Accent, AccentInk, AccentSoft, Ok, Warn, Err) }
 }
 
 /** Frei einstellbare Tokens (Schlüssel wie im Entwurf) und ihre Beschriftung. */
@@ -119,6 +124,7 @@ enum class ThemeMode { Dark, Light, System }
 @Composable
 fun DeckTheme(
     mode: ThemeMode = ThemeMode.Dark,
+    palette: String = PALETTE_GRAPHITE,
     overridesDark: Map<String, String> = emptyMap(),
     overridesLight: Map<String, String> = emptyMap(),
     content: @Composable () -> Unit,
@@ -128,7 +134,7 @@ fun DeckTheme(
         ThemeMode.Light -> false
         ThemeMode.System -> isSystemInDarkTheme()
     }
-    val tokens = applyOverrides(baseTokens(dark), if (dark) overridesDark else overridesLight, dark)
+    val tokens = applyOverrides(baseTokens(dark, palette), if (dark) overridesDark else overridesLight, dark)
     CompositionLocalProvider(LocalDeckColors provides tokens.toDeckColors()) {
         MaterialTheme(colorScheme = tokens.toScheme(dark), typography = DeckTypography, shapes = DeckShapes, content = content)
     }

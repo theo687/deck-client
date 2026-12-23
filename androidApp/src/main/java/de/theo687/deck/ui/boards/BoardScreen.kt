@@ -128,6 +128,9 @@ fun BoardScreen(
     onMove: (cardId: Long, stackId: Long) -> Unit,
     onOpenCard: (Long) -> Unit,
     onCreate: (stackId: Long, title: String, dueEpochDay: Long?) -> Unit,
+    /** Vom Board-Widget: sofort das Blatt „Neue Karte“ öffnen. */
+    startWithNewCard: Boolean = false,
+    onNewCardStarted: () -> Unit = {},
 ) {
     val c = DeckTheme.colors
     val scope = rememberCoroutineScope()
@@ -135,6 +138,7 @@ fun BoardScreen(
     var onlyMine by rememberSaveable { mutableStateOf(false) }
     var members by remember { mutableStateOf(false) }
     var creating by rememberSaveable { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(startWithNewCard) { if (startWithNewCard) { creating = true; onNewCardStarted() } }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var railOpen by rememberSaveable { mutableStateOf(false) }

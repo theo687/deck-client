@@ -51,6 +51,8 @@ import de.theo687.deck.ui.common.OutlineButton
 import de.theo687.deck.ui.common.Pickr
 import de.theo687.deck.ui.common.SystemBarIcons
 import de.theo687.deck.ui.theme.DeckTheme
+import de.theo687.deck.ui.theme.PALETTE_GRAPHITE
+import de.theo687.deck.ui.theme.PALETTE_OLIVE
 import de.theo687.deck.ui.theme.baseTokens
 import de.theo687.deck.ui.theme.applyOverrides
 import de.theo687.deck.ui.theme.contrastRatio
@@ -95,6 +97,14 @@ fun SettingsScreen(
                 Text("Darstellung", fontSize = 16.5.sp)
                 val modes = listOf("System", "Light", "Dark")
                 Pickr(listOf("Automatisch", "Hell", "Dunkel"), modes.indexOf(state.themeMode).coerceAtLeast(0), { onChange { s -> s.copy(themeMode = modes[it]) } }, Modifier.padding(top = 10.dp))
+            }
+            Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 20.dp)) {
+                Text("Palette", fontSize = 16.5.sp)
+                val palettes = listOf(PALETTE_GRAPHITE, PALETTE_OLIVE)
+                Pickr(
+                    listOf("Graphit + Papier", "Olive + Sand"), palettes.indexOf(state.palette).coerceAtLeast(0),
+                    { i -> onChange { s -> s.copy(palette = palettes[i], colorsDark = emptyMap(), colorsLight = emptyMap()) } }, Modifier.padding(top = 10.dp),
+                )
             }
             SettingRow("Hinweise bei Änderungen", sub = if (canPost) "Kommentare, Zuweisungen, Verschiebungen" else "Android blockiert Benachrichtigungen, zum Erlauben antippen", first = true) {
                 DeckToggle(state.notificationsEnabled && canPost, { on ->
@@ -151,7 +161,7 @@ private fun ColorEditor(state: SettingsState, dark: Boolean, onChange: ((Setting
     val c = DeckTheme.colors
     var key by rememberSaveable { mutableStateOf("accent") }
     val overrides = if (dark) state.colorsDark else state.colorsLight
-    val tokens = applyOverrides(baseTokens(dark), overrides, dark)
+    val tokens = applyOverrides(baseTokens(dark, state.palette), overrides, dark)
     val current = when (key) {
         "head" -> tokens.head; "bg" -> tokens.bg; "surface" -> tokens.surface
         "ink" -> tokens.ink; "ink2" -> tokens.ink2; else -> tokens.accent
@@ -167,11 +177,19 @@ private fun ColorEditor(state: SettingsState, dark: Boolean, onChange: ((Setting
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         editableTokens.forEach { (k, label) ->
             val on = key == k
-            Text(
-                label, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(99.dp)).background(if (on) MaterialTheme.colorScheme.primary else c.sunk)
-                    .clickable { key = k }.padding(horizontal = 15.dp, vertical = 12.dp),
-            )
+            val swatch = when (k) {
+                "head" -> tokens.head; "bg" -> tokens.bg; "surface" -> tokens.surface
+                "ink" -> tokens.ink; "ink2" -> tokens.ink2; else -> tokens.accent
+            }
+            Row(
+                Modifier.heightIn(min = 46.dp).clip(RoundedCornerShape(13.dp)).background(if (on) c.sunk else c.sunk.copy(alpha = 0.5f))
+                    .border(if (on) 2.dp else 0.dp, if (on) MaterialTheme.colorScheme.onBackground else Color.Transparent, RoundedCornerShape(13.dp))
+                    .clickable { key = k }.padding(6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(swatch).border(1.dp, Color.Gray.copy(alpha = 0.5f), RoundedCornerShape(9.dp)))
+                Text(label, fontSize = 14.sp, modifier = Modifier.padding(end = 8.dp))
+            }
         }
     }
 
@@ -194,7 +212,16 @@ private fun ColorEditor(state: SettingsState, dark: Boolean, onChange: ((Setting
     val b = contrastRatio(tokens.accentInk, tokens.accent)
     Text("Text auf Hintergrund: ${"%.1f".format(a)}:1" + if (a < 4.5f) " (zu schwach, Ziel 4,5)" else "", color = if (a < 4.5f) Color(0xFFD0473A) else c.ink2, fontSize = 12.5.sp, fontWeight = if (a < 4.5f) FontWeight.SemiBold else FontWeight.Normal)
     Text("Schrift auf Akzent: ${"%.1f".format(b)}:1" + if (b < 4.5f) " (zu schwach, Ziel 4,5)" else "", color = if (b < 4.5f) Color(0xFFD0473A) else c.ink2, fontSize = 12.5.sp, fontWeight = if (b < 4.5f) FontWeight.SemiBold else FontWeight.Normal)
-    TextButton(onClick = { onChange { s -> if (dark) s.copy(colorsDark = emptyMap()) else s.copy(colorsLight = emptyMap()) } }) { Text("Zurücksetzen") }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val copied = androidx.compose.ui.platform.LocalContext.current
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        TextButton(onClick = {
+            val line = { m: Map<String, String> -> editableTokens.joinToString("; ") { (k, _) -> "--$k: ${m[k] ?: "(Standard)"}" } }
+            clipboard.setText(androidx.compose.ui.text.AnnotatedString("light: ${line(state.colorsLight)}\ndark: ${line(state.colorsDark)}"))
+            android.widget.Toast.makeText(copied, "Farbwerte kopiert", android.widget.Toast.LENGTH_SHORT).show()
+        }) { Text("Werte kopieren") }
+        TextButton(onClick = { onChange { s -> if (dark) s.copy(colorsDark = emptyMap()) else s.copy(colorsLight = emptyMap()) } }) { Text("Zurücksetzen") }
+    }
 }
 
 @Composable
