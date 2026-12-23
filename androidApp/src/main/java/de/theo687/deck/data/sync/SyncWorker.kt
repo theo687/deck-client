@@ -9,9 +9,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import de.theo687.deck.DeckApp
-import androidx.glance.appwidget.updateAll
 import de.theo687.deck.data.remote.DeckApiException
-import de.theo687.deck.widget.DeckTasksWidget
+import de.theo687.deck.widget.updateWidgets
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -24,7 +23,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         return try {
             val events = repo.refresh() + runCatching { repo.syncNotifications() }.getOrDefault(emptyList())
             if (app.settings.load().notificationsEnabled) Notifier.show(applicationContext, events)
-            DeckTasksWidget().updateAll(applicationContext)
+            updateWidgets(applicationContext)
             Result.success()
         } catch (e: IOException) {
             Result.retry()
