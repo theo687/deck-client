@@ -35,9 +35,11 @@ jobs:
             androidApp/build/reports/
           if-no-files-found: ignore
 
+  # Prüft den iOS-Code auf Linux, weil macOS-Runner oft gar nicht zugeteilt werden.
+  # Linken und Simulator-Tests brauchen macOS und laufen in ios.yml.
   ios-compile:
-    runs-on: macos-latest
-    timeout-minutes: 45
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -48,5 +50,7 @@ jobs:
       # KSP (Room) für Native braucht die Kotlin/Native-Distribution bereits beim ersten Task, daher vorab laden.
       - name: Kotlin/Native-Toolchain bereitstellen
         run: ./gradlew --no-daemon commonizeNativeDistribution
-      - name: Shared-Modul für iOS kompilieren und testen (Simulator)
-        run: ./gradlew --no-daemon :shared:iosSimulatorArm64Test :shared:linkDebugFrameworkIosArm64
+      - name: Shared-Modul und Tests für iOS kompilieren
+        run: >
+          ./gradlew --no-daemon -Pkotlin.native.enableKlibsCrossCompilation=true
+          :shared:compileKotlinIosArm64 :shared:compileTestKotlinIosSimulatorArm64

@@ -11,7 +11,7 @@ kotlin {
             kotlinOptions.jvmTarget = "17"
         }
     }
-    // iOS-Ziele: iPhone (arm64) und Simulator auf Apple-Silicon-Macs. Kompiliert wird nur auf macOS (CI).
+    // iOS-Ziele: iPhone (arm64) und Simulator auf Apple-Silicon-Macs. Linken und Tests brauchen macOS (ios.yml).
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
             baseName = "Shared"
