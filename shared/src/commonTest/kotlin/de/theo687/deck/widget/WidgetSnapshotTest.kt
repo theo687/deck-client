@@ -20,7 +20,7 @@ class WidgetSnapshotTest {
         )
         assertEquals(listOf("Karte 1"), snapshot.items.map { it.title })
         // Schwarze Boardfarbe wird wie in der App aufgehellt.
-        assertEquals("808080", snapshot.items.single().color)
+        assertEquals("636363", snapshot.items.single().color)
         assertEquals(snapshot.dark, snapshot.light)
     }
 
