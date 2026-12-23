@@ -145,7 +145,7 @@ fun BoardScreen(
     val today = LocalDate.now().toEpochDay()
     val doneStackIds = stacks.filter { isDoneStack(it.title) }.map { it.id }.toSet()
     val open = cards.filter { !it.done && it.stackId !in doneStackIds }
-    val late = open.count { it.dueEpochDay != null && it.dueEpochDay < today }
+    val late = open.count { c -> c.dueEpochDay?.let { it < today } == true }
     val next = open.mapNotNull { it.dueEpochDay }.filter { it >= today }.minOrNull()
     val shown = cards.filter { card ->
         (!onlyMine || byCard[card.id].orEmpty().any { it.uid == me }) &&
