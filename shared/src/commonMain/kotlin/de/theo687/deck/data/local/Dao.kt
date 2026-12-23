@@ -1,11 +1,13 @@
 package de.theo687.deck.data.local
 
 import androidx.room.Dao
+import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.RoomDatabase
+import androidx.room.RoomDatabaseConstructor
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
@@ -106,6 +108,15 @@ abstract class DeckDao {
     @Query("UPDATE change_events SET isRead = 1 WHERE isRead = 0") abstract suspend fun markEventsRead()
     @Query("DELETE FROM change_events WHERE id NOT IN (SELECT id FROM change_events ORDER BY createdAt DESC, id DESC LIMIT 200)") abstract suspend fun trimEvents()
     @Query("DELETE FROM change_events") abstract suspend fun clearEvents()
+    @Query("DELETE FROM prev_stacks") abstract suspend fun clearPrevStacks()
+    @Query("DELETE FROM pending_ops") abstract suspend fun clearOps()
+
+    /** Leert alle Tabellen (Abmelden); ersetzt das nur auf Android verfügbare clearAllTables(). */
+    @Transaction
+    open suspend fun clearEverything() {
+        clearAssignees(); clearCards(); clearStacks(); clearBoards()
+        clearPrevStacks(); clearOps(); clearEvents()
+    }
 
     /** Ersetzt den Server-Bestand atomar; die Offline-Warteschlange bleibt unberührt. */
     @Transaction
@@ -128,6 +139,13 @@ abstract class DeckDao {
     version = 4,
     exportSchema = false,
 )
+@ConstructedBy(DeckDatabaseConstructor::class)
 abstract class DeckDatabase : RoomDatabase() {
     abstract fun dao(): DeckDao
+}
+
+// Room (KSP) erzeugt die plattformspezifischen actual-Implementierungen.
+@Suppress("KotlinNoActualForExpect", "NO_ACTUAL_FOR_EXPECT")
+expect object DeckDatabaseConstructor : RoomDatabaseConstructor<DeckDatabase> {
+    override fun initialize(): DeckDatabase
 }
