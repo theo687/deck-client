@@ -45,5 +45,8 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      # KSP (Room) für Native braucht die Kotlin/Native-Distribution bereits beim ersten Task, daher vorab laden.
+      - name: Kotlin/Native-Toolchain bereitstellen
+        run: ./gradlew --no-daemon commonizeNativeDistribution
       - name: Shared-Modul für iOS kompilieren und testen (Simulator)
         run: ./gradlew --no-daemon :shared:iosSimulatorArm64Test :shared:linkDebugFrameworkIosArm64
