@@ -1,5 +1,6 @@
 package de.theo687.deck
 
+import de.theo687.deck.data.DueDay
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -68,7 +69,6 @@ import de.theo687.deck.ui.common.boardColor
 import de.theo687.deck.ui.common.TabBar
 import de.theo687.deck.ui.common.TabItem
 import de.theo687.deck.ui.tasks.TaskGroup
-import java.time.LocalDate
 import de.theo687.deck.ui.boards.CardDetailContent
 import de.theo687.deck.ui.changes.ChangesScreen
 import de.theo687.deck.ui.common.DeckIcon
@@ -325,7 +325,7 @@ private fun MainShell(vm: MainViewModel, widgetBoard: Pair<Long, Boolean>?, onWi
 }
 
 private fun dueSummary(ui: TasksUi, me: String): DueSummary {
-    val today = LocalDate.now().toEpochDay()
+    val today = DueDay.today()
     val mine = ui.groups.filterKeys { it != TaskGroup.Done }.values.flatten().filter { t -> t.people.any { it.uid == me } }
     return DueSummary(
         overdue = mine.count { it.dueEpochDay != null && it.dueEpochDay < today },

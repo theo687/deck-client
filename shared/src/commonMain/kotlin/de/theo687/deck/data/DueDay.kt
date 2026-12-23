@@ -4,6 +4,7 @@ import kotlinx.datetime.Clock
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.format
 import kotlinx.datetime.format.DateTimeComponents
 import kotlinx.datetime.offsetAt
@@ -39,5 +40,21 @@ object DueDay {
     fun nowIso(zone: TimeZone = TimeZone.currentSystemDefault()): String {
         val now = Clock.System.now()
         return now.format(DateTimeComponents.Formats.ISO_DATE_TIME_OFFSET, zone.offsetAt(now))
+    }
+
+    /** Datum zu einem Epoch-Tag. */
+    fun date(epochDay: Long): LocalDate = LocalDate.fromEpochDays(epochDay.toInt())
+
+    /** Wochentag nach ISO: Montag = 1 … Sonntag = 7. */
+    fun weekday(epochDay: Long): Int = date(epochDay).dayOfWeek.isoDayNumber
+
+    /** Zeitpunkt (Millisekunden seit 1970) → Epoch-Tag in [zone]. */
+    fun ofMillis(millis: Long, zone: TimeZone = TimeZone.currentSystemDefault()): Long =
+        Instant.fromEpochMilliseconds(millis).toLocalDateTime(zone).date.toEpochDays().toLong()
+
+    /** Uhrzeit „HH:mm“ eines Zeitpunkts in [zone]. */
+    fun clockTime(millis: Long, zone: TimeZone = TimeZone.currentSystemDefault()): String {
+        val t = Instant.fromEpochMilliseconds(millis).toLocalDateTime(zone)
+        return "${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}"
     }
 }
