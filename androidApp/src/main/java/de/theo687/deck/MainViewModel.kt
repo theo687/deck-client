@@ -333,7 +333,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             deckApp.credentialStore.clear()
             deckApp.meta.edit().clear().apply()
             SyncScheduler.apply(deckApp, settings.value, loggedIn = false)
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { deckApp.database.clearAllTables() }
+            deckApp.database.dao().clearEverything()
             selection.value = null
             session.value = null
         }
