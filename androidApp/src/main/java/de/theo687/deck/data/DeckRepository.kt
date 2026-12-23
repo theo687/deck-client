@@ -21,6 +21,8 @@ import de.theo687.deck.data.remote.UserDto
 import de.theo687.deck.data.remote.DeckApi
 import de.theo687.deck.data.remote.DeckApiException
 import de.theo687.deck.ui.tasks.isDoneStack
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -197,8 +199,11 @@ class DeckRepository(
 
     suspend fun attachments(card: CardEntity): List<AttachmentDto> = api.attachments(card.boardId, card.stackId, card.id)
 
-    suspend fun downloadAttachment(card: CardEntity, attachment: AttachmentDto, target: java.io.File) =
-        api.downloadAttachment(card.boardId, card.stackId, card.id, attachment.id, target)
+    suspend fun downloadAttachment(card: CardEntity, attachment: AttachmentDto, target: java.io.File) = withContext(Dispatchers.IO) {
+        target.outputStream().use { out ->
+            api.downloadAttachment(card.boardId, card.stackId, card.id, attachment.id) { buffer, length -> out.write(buffer, 0, length) }
+        }
+    }
 
     suspend fun comments(cardId: Long): List<CommentDto> = api.comments(cardId)
 

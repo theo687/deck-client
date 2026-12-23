@@ -1,8 +1,22 @@
 package de.theo687.deck.data.remote
 
 import de.theo687.deck.data.auth.Credentials
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import io.ktor.client.HttpClient
+import io.ktor.client.request.header
+import io.ktor.client.request.prepareRequest
+import io.ktor.client.request.request
+import io.ktor.client.request.setBody
+import io.ktor.client.request.url
+import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.content.TextContent
+import io.ktor.http.isSuccess
+import io.ktor.util.encodeBase64
+import io.ktor.utils.io.readAvailable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -13,11 +27,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.Credentials as BasicAuth
 
 @Serializable data class BoardDto(
     val id: Long,
@@ -113,7 +122,7 @@ class DeckApiException(val code: Int, message: String) : Exception(message)
 /** Dünner Client für die Deck-REST-API v1.1 (/index.php/apps/deck/api/v1.1) und die OCS-Kommentare. */
 class DeckApi(
     private val credentials: Credentials,
-    private val client: OkHttpClient = OkHttpClient(),
+    private val client: HttpClient = createDeckHttpClient(),
 ) {
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     private val base = "${credentials.server}/index.php/apps/deck/api/v1.1"
@@ -134,16 +143,24 @@ class DeckApi(
     suspend fun attachments(boardId: Long, stackId: Long, cardId: Long): List<AttachmentDto> =
         json.decodeFromString(call("GET", "$base/boards/$boardId/stacks/$stackId/cards/$cardId/attachments"))
 
-    /** Lädt einen Anhang nach [target] (mit Anmeldung, nicht im Speicher gepuffert). */
-    suspend fun downloadAttachment(boardId: Long, stackId: Long, cardId: Long, attachmentId: Long, target: java.io.File) = withContext(Dispatchers.IO) {
-        val request = Request.Builder()
-            .url("$base/boards/$boardId/stacks/$stackId/cards/$cardId/attachments/$attachmentId")
-            .header("Authorization", BasicAuth.basic(credentials.loginName, credentials.appPassword))
-            .header("OCS-APIRequest", "true")
-            .build()
-        client.newCall(request).execute().use { resp ->
-            if (!resp.isSuccessful) throw DeckApiException(resp.code, "Deck-API antwortet mit ${resp.code}")
-            resp.body!!.byteStream().use { input -> target.outputStream().use { input.copyTo(it) } }
+    /** Lädt einen Anhang (mit Anmeldung) und reicht ihn in Blöcken an [onChunk] weiter, ohne ihn im Speicher zu puffern. */
+    suspend fun downloadAttachment(
+        boardId: Long, stackId: Long, cardId: Long, attachmentId: Long,
+        onChunk: suspend (buffer: ByteArray, length: Int) -> Unit,
+    ) {
+        client.prepareRequest {
+            url("$base/boards/$boardId/stacks/$stackId/cards/$cardId/attachments/$attachmentId")
+            method = HttpMethod.Get
+            applyAuth()
+        }.execute { resp ->
+            checkSuccess(resp)
+            val channel = resp.bodyAsChannel()
+            val buffer = ByteArray(DOWNLOAD_BUFFER)
+            while (true) {
+                val n = channel.readAvailable(buffer)
+                if (n < 0) break
+                if (n > 0) onChunk(buffer, n)
+            }
         }
     }
 
@@ -190,17 +207,26 @@ class DeckApi(
         call("POST", "$ocs/cards/$cardId/comments", buildJsonObject { put("message", message) })
     }
 
-    private suspend fun call(method: String, url: String, body: JsonObject? = null): String = withContext(Dispatchers.IO) {
-        val request = Request.Builder()
-            .url(url)
-            .header("Authorization", BasicAuth.basic(credentials.loginName, credentials.appPassword))
-            .header("OCS-APIRequest", "true")
-            .header("Accept", "application/json")
-            .method(method, body?.toString()?.toRequestBody("application/json".toMediaType()))
-            .build()
-        client.newCall(request).execute().use { resp ->
-            if (!resp.isSuccessful) throw DeckApiException(resp.code, "Deck-API antwortet mit ${resp.code}")
-            resp.body?.string().orEmpty()
-        }
+    private fun io.ktor.client.request.HttpRequestBuilder.applyAuth() {
+        header(HttpHeaders.Authorization, "Basic " + "${credentials.loginName}:${credentials.appPassword}".encodeToByteArray().encodeBase64())
+        header("OCS-APIRequest", "true")
     }
+
+    private fun checkSuccess(resp: HttpResponse) {
+        if (!resp.status.isSuccess()) throw DeckApiException(resp.status.value, "Deck-API antwortet mit ${resp.status.value}")
+    }
+
+    private suspend fun call(method: String, url: String, body: JsonObject? = null): String {
+        val resp = client.request {
+            url(url)
+            this.method = HttpMethod.parse(method)
+            applyAuth()
+            header(HttpHeaders.Accept, "application/json")
+            if (body != null) setBody(TextContent(body.toString(), ContentType.Application.Json))
+        }
+        checkSuccess(resp)
+        return resp.bodyAsText()
+    }
+
+    private companion object { const val DOWNLOAD_BUFFER = 16 * 1024 }
 }
