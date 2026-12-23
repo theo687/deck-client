@@ -7,9 +7,6 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -56,13 +53,8 @@ fun NotificationPermissionPrompt(alreadyAsked: Boolean, onAsked: () -> Unit, onR
     var show by remember { mutableStateOf(!alreadyAsked && !Notifier.canPost(context)) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> onResult(granted) }
     if (!show) return
-    AlertDialog(
-        onDismissRequest = { show = false; onAsked() },
-        title = { Text("Benachrichtigungen erlauben?") },
-        text = { Text("Damit Du erfährst, wenn Dir eine Karte zugewiesen wird oder sich etwas ändert, braucht die App Deine Erlaubnis für Benachrichtigungen.") },
-        confirmButton = {
-            TextButton(onClick = { show = false; onAsked(); launcher.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text("Erlauben") }
-        },
-        dismissButton = { TextButton(onClick = { show = false; onAsked() }) { Text("Später") } },
+    NotificationExplainDialog(
+        onAllow = { show = false; onAsked(); launcher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+        onLater = { show = false; onAsked() },
     )
 }

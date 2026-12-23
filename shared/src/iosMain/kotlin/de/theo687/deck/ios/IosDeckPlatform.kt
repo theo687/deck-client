@@ -28,6 +28,7 @@ internal class IosDeckPlatform(
     override fun scheduleSync(settings: SettingsState, loggedIn: Boolean) {
         // Nach erfolgreicher Anmeldung liegt der Browser noch über der App.
         if (loggedIn) host.closeBrowser()
+        host.scheduleRefresh(loggedIn && settings.syncEnabled, settings.intervalMinutes)
     }
 
     override suspend fun openAttachment(repository: DeckRepository, card: CardEntity, attachment: AttachmentDto) {

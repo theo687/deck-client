@@ -16,4 +16,17 @@ interface IosHost {
 
     /** Dunkle Statusleisten-Schrift auf hellem Hintergrund. */
     fun setDarkStatusBarIcons(dark: Boolean)
+
+    /** Meldet, ob Benachrichtigungen erlaubt sind. */
+    fun notificationPermission(result: (Boolean) -> Unit)
+
+    /** Fragt die Berechtigung an; hat iOS schon entschieden, kommt die Antwort ohne Dialog. */
+    fun requestNotificationPermission(result: (Boolean) -> Unit)
+
+    fun openNotificationSettings()
+
+    fun showNotification(title: String, body: String)
+
+    /** Plant den Hintergrundabgleich frühestens nach [intervalMinutes] oder bricht ihn ab. */
+    fun scheduleRefresh(enabled: Boolean, intervalMinutes: Int)
 }

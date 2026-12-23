@@ -19,6 +19,8 @@ targets:
         # Ohne diesen Schlüssel bricht Compose Multiplatform beim Start ab.
         CADisableMinimumFrameDurationOnPhone: true
         UILaunchScreen: {}
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [de.theo687.deck.refresh]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     settings:
       base:
