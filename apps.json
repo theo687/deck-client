@@ -1,0 +1,35 @@
+{
+  "name": "Deck",
+  "identifier": "de.theo687.deck.source",
+  "iconURL": "https://raw.githubusercontent.com/theo687/deck-client/main/iosApp/Deck/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+  "website": "https://github.com/theo687/deck-client",
+  "apps": [
+    {
+      "name": "Deck",
+      "bundleIdentifier": "de.theo687.deck",
+      "developerName": "theo687",
+      "subtitle": "Nextcloud Deck für unterwegs",
+      "localizedDescription": "Boards, Aufgaben und Änderungen aus Nextcloud Deck.",
+      "iconURL": "https://raw.githubusercontent.com/theo687/deck-client/main/iosApp/Deck/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+      "tintColor": "#A9C4EB",
+      "category": "utilities",
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      },
+      "versions": [
+        {
+          "version": "0.2.0",
+          "buildVersion": "20004",
+          "marketingVersion": "0.2.0-beta.4",
+          "date": "2026-12-23T22:42:58Z",
+          "localizedDescription": "## What's Changed\n* Datumslogik auf DueDay (kotlinx-datetime) umstellen by @theo687 in https://github.com/theo687/deck-client/pull/28\n* Layoutfehler bei großer Schrift beheben by @theo687 in https://github.com/theo687/deck-client/pull/29\n* CI: iOS-Kompilierprüfung auf Linux, macOS nur noch auf main by @theo687 in https://github.com/theo687/deck-client/pull/31\n* Oberfläche, Theme und Schriften nach shared (Compose Multiplatform) by @theo687 in https://github.com/theo687/deck-client/pull/30\n* iOS-App: Logik nach shared, App-Hülle und Hintergrundabgleich by @theo687 in https://github.com/theo687/deck-client/pull/34\n* iOS 1/2: App-Hülle, Anmeldung, Anhänge und IPA-Build by @theo687 in https://github.com/theo687/deck-client/pull/33\n* iOS: IPA im Release und SideStore-Quelle by @theo687 in https://github.com/theo687/deck-client/pull/37\n* Widgets: Board-Auswahl wird übernommen by @theo687 in https://github.com/theo687/deck-client/pull/39\n* Boards anpassen, mehrere Konten, nächste Woche (#35, #36, #38) by @theo687 in https://github.com/theo687/deck-client/pull/40\n\n\n**Full Changelog**: https://github.com/theo687/deck-client/compare/v0.2.0-beta.3...v0.2.0-beta.4",
+          "downloadURL": "https://github.com/theo687/deck-client/releases/download/v0.2.0-beta.4/deck-v0.2.0-beta.4.ipa",
+          "size": 15320781,
+          "minOSVersion": "16.0"
+        }
+      ]
+    }
+  ],
+  "news": []
+}
