@@ -24,10 +24,6 @@ import de.theo687.deck.ui.tasks.isDoneStack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
-import java.time.LocalDate
-import java.time.OffsetDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /** Ergebnis von „Abhaken / Wieder öffnen“. */
 sealed interface ToggleResult {
@@ -76,7 +72,7 @@ class DeckRepository(
                     doneField = doneField || card.supportsDoneField
                     cardEntities += CardEntity(
                         card.id, board.id, stack.id, card.title, card.description.orEmpty(), card.ownerUid,
-                        parseDueDay(card.duedate), card.order, card.isDone || isDoneStack(stack.title),
+                        DueDay.parse(card.duedate), card.order, card.isDone || isDoneStack(stack.title),
                         card.labels.joinToString("\u001f") { it.title }, card.commentsCount,
                     )
                     card.assignedUsers.forEach {
@@ -241,7 +237,7 @@ class DeckRepository(
             val stackId = if (op.kind == KIND_MOVE) op.toStackId else card.stackId
             api.updateCard(
                 op.boardId, stackId, card.id, card.title, card.description, card.ownerUid, card.position,
-                dueIso(card.dueEpochDay), sendDone, if (card.done) nowIso() else null,
+                DueDay.toIso(card.dueEpochDay), sendDone, if (card.done) DueDay.nowIso() else null,
             )
         }
     }
@@ -251,19 +247,5 @@ class DeckRepository(
         const val KIND_UPDATE = "UPDATE"
         private const val KEY_DONE_FIELD = "server_has_done_field"
         private const val KEY_NC_LAST = "nc_last_notification_id"
-
-        /** „2026-12-24T00:00:00+00:00“ → Epoch-Tag in lokaler Zeitzone; ungültig/leer → null. */
-        fun parseDueDay(raw: String?, zone: ZoneId = ZoneId.systemDefault()): Long? {
-            if (raw.isNullOrBlank()) return null
-            return runCatching { OffsetDateTime.parse(raw).atZoneSameInstant(zone).toLocalDate().toEpochDay() }
-                .recoverCatching { LocalDate.parse(raw.take(10)).toEpochDay() }
-                .getOrNull()
-        }
-
-        /** Epoch-Tag → ISO-Zeitstempel (Mitternacht lokal) für den Server. */
-        fun dueIso(epochDay: Long?, zone: ZoneId = ZoneId.systemDefault()): String? =
-            epochDay?.let { LocalDate.ofEpochDay(it).atStartOfDay(zone).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME) }
-
-        private fun nowIso(): String = OffsetDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
     }
 }

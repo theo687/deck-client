@@ -1,5 +1,6 @@
 package de.theo687.deck.ui.changes
 
+import de.theo687.deck.data.DueDay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,21 +40,15 @@ import de.theo687.deck.ui.common.StateBlock
 import de.theo687.deck.ui.common.boardColor
 import de.theo687.deck.ui.common.dealIn
 import de.theo687.deck.ui.theme.DeckTheme
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
-private val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
-private val dayFmt = DateTimeFormatter.ofPattern("d. MMMM", Locale.GERMAN)
+private val MONTHS = listOf("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember")
 
-private fun groupOf(createdAt: Long, today: LocalDate): String {
-    val d = Instant.ofEpochMilli(createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
-    return when (d) {
+private fun groupOf(createdAt: Long, today: Long): String {
+    val day = DueDay.ofMillis(createdAt)
+    return when (day) {
         today -> "Heute"
-        today.minusDays(1) -> "Gestern"
-        else -> d.format(dayFmt)
+        today - 1 -> "Gestern"
+        else -> DueDay.date(day).let { "${it.dayOfMonth}. ${MONTHS[it.monthNumber - 1]}" }
     }
 }
 
@@ -61,7 +56,7 @@ private fun groupOf(createdAt: Long, today: LocalDate): String {
 private fun whenText(createdAt: Long, now: Long): String {
     val mins = (now - createdAt) / 60_000
     return if (mins in 0..59) (if (mins < 1) "gerade eben" else if (mins == 1L) "vor 1 Minute" else "vor $mins Minuten")
-    else Instant.ofEpochMilli(createdAt).atZone(ZoneId.systemDefault()).format(timeFmt)
+    else DueDay.clockTime(createdAt)
 }
 
 private fun iconFor(kind: String) = when (kind) {
@@ -86,7 +81,7 @@ fun ChangesScreen(
     onReadAll: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    val today = LocalDate.now()
+    val today = DueDay.today()
     val now = System.currentTimeMillis()
     val anyUnread = events.any { !it.isRead }
     HeaderScaffold(title = "Änderungen", actions = { MeButton(me, onOpenSettings) }) {

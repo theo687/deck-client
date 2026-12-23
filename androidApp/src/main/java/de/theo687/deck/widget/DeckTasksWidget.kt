@@ -1,5 +1,6 @@
 package de.theo687.deck.widget
 
+import de.theo687.deck.data.DueDay
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
@@ -53,7 +54,6 @@ import de.theo687.deck.ui.tasks.TaskGroup
 import de.theo687.deck.ui.tasks.TaskItem
 import de.theo687.deck.ui.tasks.buildTasks
 import de.theo687.deck.ui.theme.Tokens
-import java.time.LocalDate
 
 private val Small = DpSize(110.dp, 110.dp)
 private val Medium = DpSize(250.dp, 200.dp)
@@ -73,7 +73,7 @@ class DeckTasksWidget : GlanceAppWidget() {
 
     private suspend fun load(app: DeckApp, me: String): TasksData {
         val dao = app.database.dao()
-        val today = LocalDate.now().toEpochDay()
+        val today = DueDay.today()
         val groups = buildTasks(dao.taskRowsOnce(), dao.allAssignees(), setOf(me), today)
         val open = groups.filterKeys { it != TaskGroup.Done }.values.flatten()
         val undoId = undoCandidate(app)

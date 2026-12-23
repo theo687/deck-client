@@ -1,5 +1,6 @@
 package de.theo687.deck
 
+import de.theo687.deck.data.DueDay
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -41,7 +42,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 
 sealed interface LoginUi {
     data object Idle : LoginUi
@@ -93,7 +93,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             TasksUi(
                 people = allPeople(assignees, me),
                 selected = effective,
-                groups = buildTasks(rows, assignees, effective, LocalDate.now().toEpochDay()),
+                groups = buildTasks(rows, assignees, effective, DueDay.today()),
             )
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, TasksUi())

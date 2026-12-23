@@ -1,5 +1,6 @@
 package de.theo687.deck.ui.common
 
+import de.theo687.deck.data.DueDay
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -78,12 +79,9 @@ import de.theo687.deck.ui.theme.DeckTheme
 import de.theo687.deck.ui.theme.Fraunces
 import de.theo687.deck.ui.theme.OnPastel
 import kotlinx.coroutines.delay
-import java.time.DayOfWeek
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
-private val dayFormat = DateTimeFormatter.ofPattern("d. MMM", Locale.GERMAN)
+// Gleiche Kürzel wie bisher mit „d. MMM“ (deutsch).
+private val MONTHS_ABBR = listOf("Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez.")
 
 /** „24. Dez.“; mit [relativeTo] zusätzlich „Heute“/„Morgen“. */
 fun formatDay(epochDay: Long, relativeTo: Long? = null): String {
@@ -93,16 +91,17 @@ fun formatDay(epochDay: Long, relativeTo: Long? = null): String {
             1L -> return "Morgen"
         }
     }
-    return LocalDate.ofEpochDay(epochDay).format(dayFormat)
+    val date = DueDay.date(epochDay)
+    return "${date.dayOfMonth}. ${MONTHS_ABBR[date.monthNumber - 1]}"
 }
 
 private val WEEKDAYS_SHORT = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 private val WEEKDAYS_LONG = listOf("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
 private val MONTHS_SHORT = listOf("Jan", "Feb", "März", "Apr", "Mai", "Juni", "Juli", "Aug", "Sep", "Okt", "Nov", "Dez")
 
-fun weekdayShort(epochDay: Long) = WEEKDAYS_SHORT[LocalDate.ofEpochDay(epochDay).dayOfWeek.value - 1]
-fun monthShort(epochDay: Long) = MONTHS_SHORT[LocalDate.ofEpochDay(epochDay).monthValue - 1]
-fun dayOfMonth(epochDay: Long) = LocalDate.ofEpochDay(epochDay).dayOfMonth
+fun weekdayShort(epochDay: Long) = WEEKDAYS_SHORT[DueDay.weekday(epochDay) - 1]
+fun monthShort(epochDay: Long) = MONTHS_SHORT[DueDay.date(epochDay).monthNumber - 1]
+fun dayOfMonth(epochDay: Long) = DueDay.date(epochDay).dayOfMonth
 
 /** Relative Frist wie im Entwurf: „2 Tage überfällig“, „heute“, „morgen“, „Donnerstag“, „3. Jan“. */
 fun relDay(epochDay: Long, today: Long): String {
@@ -111,7 +110,7 @@ fun relDay(epochDay: Long, today: Long): String {
         n < 0 -> (if (n == -1) "1 Tag" else "${-n} Tage") + " überfällig"
         n == 0 -> "heute"
         n == 1 -> "morgen"
-        n < 6 -> WEEKDAYS_LONG[LocalDate.ofEpochDay(epochDay).dayOfWeek.value - 1]
+        n < 6 -> WEEKDAYS_LONG[DueDay.weekday(epochDay) - 1]
         else -> "${dayOfMonth(epochDay)}. ${monthShort(epochDay)}"
     }
 }
@@ -119,7 +118,7 @@ fun relDay(epochDay: Long, today: Long): String {
 fun pluralCards(n: Int) = if (n == 1) "1 Karte" else "$n Karten"
 
 /** Montag der Woche, in der [epochDay] liegt. */
-fun weekStart(epochDay: Long): Long = epochDay - (LocalDate.ofEpochDay(epochDay).dayOfWeek.value - DayOfWeek.MONDAY.value)
+fun weekStart(epochDay: Long): Long = epochDay - (DueDay.weekday(epochDay) - 1)
 
 /** Initialen für Avatare: „Lena Meier“ → „LM“, „theo“ → „TH“. */
 fun initials(name: String): String {
@@ -463,4 +462,4 @@ fun FilterPill(text: String, selected: Boolean, ink: Color, onClick: () -> Unit,
 fun errOnHead(head: Color): Color = if (head.luminance() > 0.3f) Color(0xFF8F2C1C) else Color(0xFFEE8A77)
 
 private val WEEKDAYS_LONG_PUBLIC = listOf("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
-fun weekdayLong(epochDay: Long) = WEEKDAYS_LONG_PUBLIC[LocalDate.ofEpochDay(epochDay).dayOfWeek.value - 1]
+fun weekdayLong(epochDay: Long) = WEEKDAYS_LONG_PUBLIC[DueDay.weekday(epochDay) - 1]

@@ -1,5 +1,6 @@
 package de.theo687.deck.ui.tasks
 
+import de.theo687.deck.data.DueDay
 import de.theo687.deck.data.local.CardAssigneeEntity
 import de.theo687.deck.data.local.TaskRow
 
@@ -48,7 +49,7 @@ fun buildTasks(
 ): Map<TaskGroup, List<TaskItem>> {
     val byCard = assignees.groupBy { it.cardId }
     // „Diese Woche“ reicht bis Sonntag, danach beginnt „Später“ (wie im UI-Entwurf).
-    val daysToSunday = 7 - java.time.LocalDate.ofEpochDay(today).dayOfWeek.value
+    val daysToSunday = 7 - DueDay.weekday(today)
     val items = rows.mapNotNull { row ->
         val people = byCard[row.cardId].orEmpty().map { Person(it.uid, it.displayName) }
         if (people.none { it.uid in selected }) return@mapNotNull null
