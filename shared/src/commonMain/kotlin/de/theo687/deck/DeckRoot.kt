@@ -41,6 +41,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -64,6 +65,7 @@ import de.theo687.deck.resources.nav_changes
 import de.theo687.deck.resources.nav_changes_fill
 import de.theo687.deck.resources.nav_tasks
 import de.theo687.deck.resources.nav_tasks_fill
+import de.theo687.deck.ui.boards.BoardCustomizeSheet
 import de.theo687.deck.ui.boards.BoardScreen
 import de.theo687.deck.ui.boards.BoardsScreen
 import de.theo687.deck.ui.boards.DueSummary
@@ -95,14 +97,19 @@ fun DeckRoot(vm: MainViewModel, ui: DeckUiPlatform, widgetBoard: Pair<Long, Bool
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             val session by vm.session.collectAsStateWithLifecycle()
             val current = session
-            if (current == null) {
+            val adding by vm.addingAccount.collectAsStateWithLifecycle()
+            if (current == null || adding) {
                 val loginUi by vm.loginUi.collectAsStateWithLifecycle()
-                LoginScreen(loginUi, onStart = vm::startLogin, onCancel = vm::cancelLogin)
+                PlatformBackHandler(enabled = current != null, onBack = vm::cancelAddAccount)
+                LoginScreen(loginUi, onStart = vm::startLogin, onCancel = vm::cancelLogin, onClose = if (current != null) vm::cancelAddAccount else null)
             } else {
-                MainShell(
-                    vm, ui, widgetBoard = widgetBoard, onWidgetBoardHandled = onWidgetBoardHandled, me = current.loginName,
-                    darkNow = mode == ThemeMode.Dark || (mode == ThemeMode.System && isSystemInDarkTheme()),
-                )
+                // Beim Kontowechsel beginnt die Oberfläche neu, damit kein Board des anderen Kontos offen bleibt.
+                key(current.slot) {
+                    MainShell(
+                        vm, ui, widgetBoard = widgetBoard, onWidgetBoardHandled = onWidgetBoardHandled, me = current.name,
+                        darkNow = mode == ThemeMode.Dark || (mode == ThemeMode.System && isSystemInDarkTheme()),
+                    )
+                }
             }
         }
     }
@@ -144,6 +151,9 @@ private fun MainShell(vm: MainViewModel, ui: DeckUiPlatform, widgetBoard: Pair<L
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val refreshError by vm.refreshError.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val account by vm.session.collectAsStateWithLifecycle()
+    val accountList by vm.accountList.collectAsStateWithLifecycle()
+    var customizeBoardId by remember { mutableStateOf<Long?>(null) }
     val c = DeckTheme.colors
 
     ui.effects(snackbar) { settingsOpen = true }
@@ -193,7 +203,8 @@ private fun MainShell(vm: MainViewModel, ui: DeckUiPlatform, widgetBoard: Pair<L
             ) { (boardId, inSettings, currentTab) ->
                 when {
                     inSettings -> SettingsScreen(
-                        ui.settings(settings, vm::updateSettings), settings, account = me, darkNow = darkNow, onBack = { settingsOpen = false },
+                        ui.settings(settings, vm::updateSettings), settings, account = account, accounts = accountList,
+                        onSwitchAccount = vm::switchAccount, onAddAccount = vm::addAccount, darkNow = darkNow, onBack = { settingsOpen = false },
                         onChange = vm::updateSettings, onLogout = vm::logout,
                     )
                     boardId != null -> {
@@ -217,6 +228,7 @@ private fun MainShell(vm: MainViewModel, ui: DeckUiPlatform, widgetBoard: Pair<L
                         newCounts = changeEvents.filter { !it.isRead }.groupingBy { it.boardTitle }.eachCount(),
                         due = due, me = me, loading = refreshing, error = refreshError, onRetry = vm::refresh,
                         onOpenSettings = { settingsOpen = true }, onOpenTasks = { tab = Tab.Tasks },
+                        onCustomize = { customizeBoardId = it.id },
                         onOpen = { b, rect ->
                             openBoardTitle = b.title
                             fly = FlyState(rect, boardColor(b.color, boards.indexOf(b)), b.id)
@@ -277,6 +289,17 @@ private fun MainShell(vm: MainViewModel, ui: DeckUiPlatform, widgetBoard: Pair<L
                 )
             }
         }
+    }
+
+    // Langer Druck auf ein Board: eigene Farbe und Reihenfolge.
+    boards.firstOrNull { it.id == customizeBoardId }?.let { board ->
+        val index = boards.indexOf(board)
+        BoardCustomizeSheet(
+            title = board.title, color = boardColor(board.color, index), ownColor = vm.ownColor(board.id),
+            canMoveUp = index > 0, canMoveDown = index < boards.lastIndex,
+            onColor = { vm.setBoardColor(board.id, it) }, onMove = { vm.moveBoard(board.id, it) },
+            onDismiss = { customizeBoardId = null },
+        )
     }
 
     askDoneStack?.let { ask ->

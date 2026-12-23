@@ -6,7 +6,9 @@ import de.theo687.deck.resources.ic_arrow_right
 import de.theo687.deck.resources.Res
 import de.theo687.deck.data.DueDay
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.boundsInRoot
@@ -84,6 +86,7 @@ fun BoardsScreen(
     onRetry: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenTasks: () -> Unit,
+    onCustomize: (BoardEntity) -> Unit,
     onOpen: (BoardEntity, androidx.compose.ui.geometry.Rect) -> Unit,
 ) {
     val c = DeckTheme.colors
@@ -111,8 +114,11 @@ fun BoardsScreen(
                         val open = openCounts[b.id] ?: 0
                         BoardDeck(
                             b, i, open, nextCards[b.id], newCounts[b.title] ?: 0, today,
-                            Modifier.dealIn(i), onClick = { r -> onOpen(b, r) },
+                            Modifier.dealIn(i).animateItem(), onClick = { r -> onOpen(b, r) }, onLongClick = { onCustomize(b) },
                         )
+                    }
+                    item("hint") {
+                        Text("Lange drücken ändert Farbe und Reihenfolge.", color = c.ink2, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
@@ -129,10 +135,11 @@ private fun dueText(d: DueSummary, errColor: Color): AnnotatedString = buildAnno
     parts.forEachIndexed { i, p -> if (i > 0) append(", "); append(p) }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BoardDeck(
     board: BoardEntity, index: Int, open: Int, next: NextCard?, fresh: Int, today: Long,
-    modifier: Modifier, onClick: (androidx.compose.ui.geometry.Rect) -> Unit,
+    modifier: Modifier, onClick: (androidx.compose.ui.geometry.Rect) -> Unit, onLongClick: () -> Unit,
 ) {
     val color = boardColor(board.color, index)
     val n = open.coerceAtMost(14)
@@ -151,7 +158,7 @@ private fun BoardDeck(
         Column(
             Modifier.fillMaxWidth().heightIn(min = 124.dp).clip(shape).background(color)
                 .onGloballyPositioned { bounds = it.boundsInRoot() }
-                .clickable(role = Role.Button, onClick = { onClick(bounds) }).semantics(mergeDescendants = true) { contentDescription = label }
+                .combinedClickable(role = Role.Button, onLongClickLabel = "Farbe und Reihenfolge ändern", onLongClick = onLongClick, onClick = { onClick(bounds) }).semantics(mergeDescendants = true) { contentDescription = label }
                 .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {

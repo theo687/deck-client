@@ -29,11 +29,16 @@ final class DefaultsStore: KeyValueStore {
 
 /// App-Passwort im Schlüsselbund. „AfterFirstUnlock“, damit der Hintergrundabgleich es lesen kann.
 final class KeychainCredentials: CredentialStorage {
-    private let query: [String: Any] = [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: "de.theo687.deck",
-        kSecAttrAccount as String: "nextcloud",
-    ]
+    private let query: [String: Any]
+
+    init(slot: Int) {
+        query = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "de.theo687.deck",
+            // Platz 0 ist der bisherige Eintrag.
+            kSecAttrAccount as String: slot == 0 ? "nextcloud" : "nextcloud_\(slot)",
+        ]
+    }
 
     func load() -> Credentials? {
         var request = query

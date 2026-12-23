@@ -49,7 +49,6 @@ enum AppServices {
         try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
         return DeckIos(
             host: host,
-            credentials: KeychainCredentials(),
             settingsStore: DefaultsStore(prefix: "settings."),
             metaStore: DefaultsStore(prefix: "meta."),
             databasePath: support.appendingPathComponent("deck.db").path

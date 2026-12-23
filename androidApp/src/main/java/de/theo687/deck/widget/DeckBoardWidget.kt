@@ -52,7 +52,10 @@ private val Wide = DpSize(250.dp, 110.dp)
 
 internal fun boardPrefKey(appWidgetId: Int) = "widget_board_$appWidgetId"
 
-private data class BoardData(val title: String, val color: Color, val open: Int, val perStack: List<Int>, val boardId: Long)
+/** Konto, aus dem das gewählte Board stammt; das Widget bleibt auch nach einem Kontowechsel dabei. */
+internal fun accountPrefKey(appWidgetId: Int) = "widget_account_$appWidgetId"
+
+private data class BoardData(val title: String, val color: Color, val open: Int, val perStack: List<Int>, val boardId: Long, val slot: Int)
 
 private data class BoardState(val tokens: Tokens, val data: BoardData?, val signedIn: Boolean)
 
@@ -72,19 +75,20 @@ class DeckBoardWidget : GlanceAppWidget() {
 
     private suspend fun state(context: Context, app: DeckApp, widgetId: Int): BoardState {
         val boardId = app.meta.getLong(boardPrefKey(widgetId), -1L)
-        val signedIn = app.credentialStore.load() != null
-        val data = if (!signedIn || boardId < 0) null else load(app, boardId)
+        val slot = app.meta.getInt(accountPrefKey(widgetId), 0)
+        val signedIn = app.accounts.active() != null
+        val data = if (boardId < 0 || app.accounts.find(slot) == null) null else load(app, slot, boardId)
         return BoardState(widgetTokens(context), data, signedIn)
     }
 
-    private suspend fun load(app: DeckApp, boardId: Long): BoardData? {
-        val dao = app.database.dao()
-        val boards = dao.allBoards().sortedBy { it.title.lowercase() }
+    private suspend fun load(app: DeckApp, slot: Int, boardId: Long): BoardData? {
+        val dao = app.accounts.dao(slot)
+        val boards = app.accounts.look(slot).apply(dao.allBoards().sortedBy { it.title.lowercase() })
         val board = boards.firstOrNull { it.id == boardId } ?: return null
         val stacks = dao.allStacks().filter { it.boardId == boardId }.sortedBy { it.position }
         val cards = dao.allCards().filter { it.boardId == boardId }
         val perStack = stacks.take(3).map { s -> cards.count { it.stackId == s.id } }
-        return BoardData(board.title, boardColor(board.color, boards.indexOf(board)), cards.count { !it.done }, perStack, boardId)
+        return BoardData(board.title, boardColor(board.color, boards.indexOf(board)), cards.count { !it.done }, perStack, boardId, slot)
     }
 }
 
@@ -92,9 +96,10 @@ class DeckBoardWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = DeckBoardWidget()
 }
 
-private fun boardIntent(context: Context, boardId: Long, newCard: Boolean) =
+private fun boardIntent(context: Context, slot: Int, boardId: Long, newCard: Boolean) =
     Intent(context, MainActivity::class.java)
-        .setData(Uri.parse("deck://board/$boardId/${if (newCard) "new" else "open"}"))
+        .setData(Uri.parse("deck://board/$slot/$boardId/${if (newCard) "new" else "open"}"))
+        .putExtra(MainActivity.EXTRA_ACCOUNT, slot)
         .putExtra(MainActivity.EXTRA_BOARD_ID, boardId)
         .putExtra(MainActivity.EXTRA_NEW_CARD, newCard)
 
@@ -120,7 +125,7 @@ private fun Content(t: Tokens, d: BoardData?, signedIn: Boolean, widgetId: Int) 
     val edges = minOf(maxOf(d.open - 1, 0), if (wide) 7 else 5)
     val edge = lerp(d.color, Color(0xFF121213), 0.42f)
     Column(GlanceModifier.fillMaxSize().padding(2.dp)) {
-        Box(GlanceModifier.fillMaxWidth().defaultWeight().background(color(d.color)).cornerRadius(28.dp).clickable(actionStartActivity(boardIntent(context, d.boardId, false)))) {
+        Box(GlanceModifier.fillMaxWidth().defaultWeight().background(color(d.color)).cornerRadius(28.dp).clickable(actionStartActivity(boardIntent(context, d.slot, d.boardId, false)))) {
             Column(GlanceModifier.fillMaxSize().padding(start = 15.dp, top = 13.dp, end = 15.dp, bottom = 12.dp)) {
                 Text(
                     d.title, maxLines = 2, modifier = GlanceModifier.padding(end = if (wide) 70.dp else 44.dp),
@@ -143,7 +148,7 @@ private fun Content(t: Tokens, d: BoardData?, signedIn: Boolean, widgetId: Int) 
             }
             Box(GlanceModifier.fillMaxSize().padding(end = 10.dp, bottom = 10.dp), contentAlignment = Alignment.BottomEnd) {
                 Box(
-                    GlanceModifier.size(48.dp).background(color(OnBoard)).cornerRadius(15.dp).clickable(actionStartActivity(boardIntent(context, d.boardId, true))),
+                    GlanceModifier.size(48.dp).background(color(OnBoard)).cornerRadius(15.dp).clickable(actionStartActivity(boardIntent(context, d.slot, d.boardId, true))),
                     contentAlignment = Alignment.Center,
                 ) { Image(ImageProvider(R.drawable.widget_plus), "Neue Karte in ${d.title}", GlanceModifier.size(24.dp), colorFilter = ColorFilter.tint(color(Color.White))) }
             }

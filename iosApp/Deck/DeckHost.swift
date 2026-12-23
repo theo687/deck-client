@@ -19,6 +19,8 @@ final class DeckHost: NSObject, IosHost, QLPreviewControllerDataSource {
         return top
     }
 
+    func credentials(slot: Int32) -> CredentialStorage { KeychainCredentials(slot: Int(slot)) }
+
     func openUrl(url: String) {
         guard let target = URL(string: url) else { return }
         if target.scheme == "https" || target.scheme == "http" {

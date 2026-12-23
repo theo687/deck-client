@@ -10,6 +10,7 @@ enum class TaskGroup(val label: String) {
     Overdue("Überfällig"),
     Today("Heute"),
     ThisWeek("Diese Woche"),
+    NextWeek("Nächste Woche"),
     Later("Später"),
     NoDate("Ohne Datum"),
     Done("Erledigt"),
@@ -48,7 +49,7 @@ fun buildTasks(
     today: Long,
 ): Map<TaskGroup, List<TaskItem>> {
     val byCard = assignees.groupBy { it.cardId }
-    // „Diese Woche“ reicht bis Sonntag, danach beginnt „Später“ (wie im UI-Entwurf).
+    // „Diese Woche“ reicht bis Sonntag, dann folgt „Nächste Woche“, alles danach ist „Später“.
     val daysToSunday = 7 - DueDay.weekday(today)
     val items = rows.mapNotNull { row ->
         val people = byCard[row.cardId].orEmpty().map { Person(it.uid, it.displayName) }
@@ -60,6 +61,7 @@ fun buildTasks(
             due < today -> TaskGroup.Overdue
             due == today -> TaskGroup.Today
             due - today <= daysToSunday -> TaskGroup.ThisWeek
+            due - today <= daysToSunday + 7 -> TaskGroup.NextWeek
             else -> TaskGroup.Later
         }
         TaskItem(row.cardId, row.title, row.boardTitle, row.boardColor, row.stackTitle, due, people, group == TaskGroup.Done, group, row.boardId)

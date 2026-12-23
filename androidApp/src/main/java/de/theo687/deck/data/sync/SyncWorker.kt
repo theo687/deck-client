@@ -11,24 +11,21 @@ import androidx.work.WorkerParameters
 import de.theo687.deck.DeckApp
 import de.theo687.deck.data.remote.DeckApiException
 import de.theo687.deck.widget.updateWidgets
-import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/** Periodischer Abgleich: Warteschlange senden, Stand laden, Änderungen erkennen, benachrichtigen. */
+/** Periodischer Abgleich aller Konten: Warteschlange senden, Stand laden, Änderungen erkennen, benachrichtigen. */
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as DeckApp
-        val creds = app.credentialStore.load() ?: return Result.success()
-        val repo = app.repository(creds)
-        return try {
-            val events = repo.refresh() + runCatching { repo.syncNotifications() }.getOrDefault(emptyList())
-            if (app.settings.load().notificationsEnabled) Notifier.show(applicationContext, events)
-            updateWidgets(applicationContext)
-            Result.success()
-        } catch (e: IOException) {
-            Result.retry()
-        } catch (e: DeckApiException) {
-            if (e.code == 401 || e.code == 403) Result.failure() else Result.retry()
+        if (app.accounts.all().isEmpty()) return Result.success()
+        val outcome = app.accounts.syncAll()
+        if (app.settings.load().notificationsEnabled) Notifier.show(applicationContext, outcome.events)
+        updateWidgets(applicationContext)
+        val error = outcome.error
+        return when {
+            error == null -> Result.success()
+            error is DeckApiException && (error.code == 401 || error.code == 403) -> Result.failure()
+            else -> Result.retry()
         }
     }
 }

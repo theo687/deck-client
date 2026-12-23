@@ -45,13 +45,17 @@ class MainActivity : ComponentActivity() {
 
     private fun readWidgetIntent(intent: android.content.Intent?) {
         val id = intent?.getLongExtra(EXTRA_BOARD_ID, -1L) ?: -1L
+        val slot = intent?.getIntExtra(EXTRA_ACCOUNT, -1) ?: -1
+        if (slot >= 0) vm.switchAccount(slot)
         if (id > 0) widgetBoard = id to (intent?.getBooleanExtra(EXTRA_NEW_CARD, false) == true)
         intent?.removeExtra(EXTRA_BOARD_ID)
+        intent?.removeExtra(EXTRA_ACCOUNT)
     }
 
     companion object {
         const val EXTRA_BOARD_ID = "deck.board_id"
         const val EXTRA_NEW_CARD = "deck.new_card"
+        const val EXTRA_ACCOUNT = "deck.account"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

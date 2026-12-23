@@ -11,8 +11,8 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /** Legt das App-Passwort AES-GCM-verschlüsselt (Android Keystore) in den privaten SharedPreferences ab. */
-class CredentialStore(context: Context) : CredentialStorage {
-    private val prefs = context.getSharedPreferences("credentials", Context.MODE_PRIVATE)
+class CredentialStore(context: Context, slot: Int = 0) : CredentialStorage {
+    private val prefs = context.getSharedPreferences(if (slot == 0) "credentials" else "credentials_$slot", Context.MODE_PRIVATE)
 
     override fun load(): Credentials? {
         val server = prefs.getString(KEY_SERVER, null) ?: return null

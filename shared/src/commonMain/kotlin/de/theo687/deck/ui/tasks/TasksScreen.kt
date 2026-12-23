@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -100,12 +102,16 @@ fun TasksScreen(
         title = "Aufgaben",
         actions = { MeButton(me, onOpenSettings) },
         header = {
-            Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                (0L..6L).forEach { i ->
-                    val d = week + i
-                    val list = open.filter { it.dueEpochDay == d }
-                    WeekDay(d, d == today, day == d, list.take(3).map { boardColor(it.boardColor, it.boardId.toInt()) }, list.size, Modifier.weight(1f)) {
-                        day = if (day == d) null else d
+            // Wochenstreifen: nach links wischen zeigt die nächste Woche.
+            val pager = rememberPagerState { 2 }
+            HorizontalPager(pager, Modifier.fillMaxWidth().padding(bottom = 12.dp)) { page ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    (0L..6L).forEach { i ->
+                        val d = week + page * 7 + i
+                        val list = open.filter { it.dueEpochDay == d }
+                        WeekDay(d, d == today, day == d, list.take(3).map { boardColor(it.boardColor, it.boardId.toInt()) }, list.size, Modifier.weight(1f)) {
+                            day = if (day == d) null else d
+                        }
                     }
                 }
             }

@@ -62,7 +62,8 @@ private val FAN = listOf(
 
 /** Anmeldung: vier Karten fächern sich auf, darunter Überschrift, Serveradresse und Knopf. */
 @Composable
-fun LoginScreen(state: LoginUi, onStart: (String) -> Unit, onCancel: () -> Unit) {
+fun LoginScreen(state: LoginUi, onStart: (String) -> Unit, onCancel: () -> Unit, onClose: (() -> Unit)? = null) {
+    // Gesetzt, wenn neben einem bestehenden Konto ein weiteres angemeldet wird.
     var server by rememberSaveable { mutableStateOf("") }
     val uri = LocalUriHandler.current
     val c = DeckTheme.colors
@@ -92,7 +93,7 @@ fun LoginScreen(state: LoginUi, onStart: (String) -> Unit, onCancel: () -> Unit)
                 }
             }
         }
-        Text("Deine Boards, immer dabei.", color = c.headInk, style = MaterialTheme.typography.displayLarge, modifier = Modifier.padding(bottom = 12.dp))
+        Text(if (onClose != null) "Weiteres Konto." else "Deine Boards, immer dabei.", color = c.headInk, style = MaterialTheme.typography.displayLarge, modifier = Modifier.padding(bottom = 12.dp))
         Text(
             "Verbinde deine Nextcloud. Du meldest dich im Browser an, dein Passwort sieht die App nie.",
             color = c.headInk.copy(alpha = 0.78f), fontSize = 15.sp, lineHeight = 21.sp,
@@ -110,6 +111,13 @@ fun LoginScreen(state: LoginUi, onStart: (String) -> Unit, onCancel: () -> Unit)
                 )
                 if (state is LoginUi.Failed) Text(state.message, color = errOnHead(c.head), modifier = Modifier.padding(bottom = 8.dp))
                 PrimaryButton("Im Browser anmelden", onClick = { onStart(server) }, enabled = server.isNotBlank())
+                if (onClose != null) {
+                    Text(
+                        "Ist der Browser noch mit dem ersten Konto auf demselben Server angemeldet, melde dich dort vorher ab.",
+                        color = c.headInk.copy(alpha = 0.78f), fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(vertical = 10.dp),
+                    )
+                    OutlineButton("Zurück", onClose)
+                }
             }
         }
     }

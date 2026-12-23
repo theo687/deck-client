@@ -75,8 +75,8 @@ class TickAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val app = context.applicationContext as DeckApp
         val cardId = parameters[CardIdKey] ?: return
-        val credentials = app.credentialStore.load() ?: return
-        val repo = app.repository(credentials)
+        val account = app.accounts.active() ?: return
+        val repo = app.accounts.repository(account)
         runCatching { repo.toggleDone(cardId) }.getOrNull() ?: return
         val stamp = System.currentTimeMillis()
         app.meta.edit().putLong(PREF_DONE, cardId).putLong(PREF_DONE_AT, stamp).apply()
@@ -94,9 +94,9 @@ class UndoAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val app = context.applicationContext as DeckApp
         val cardId = parameters[CardIdKey] ?: return
-        val credentials = app.credentialStore.load() ?: return
+        val account = app.accounts.active() ?: return
         app.meta.edit().remove(PREF_DONE).remove(PREF_DONE_AT).apply()
-        runCatching { app.repository(credentials).toggleDone(cardId) }
+        runCatching { app.accounts.repository(account).toggleDone(cardId) }
         updateWidgets(context)
     }
 }

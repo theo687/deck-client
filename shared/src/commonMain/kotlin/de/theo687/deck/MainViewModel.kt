@@ -15,7 +15,8 @@ import de.theo687.deck.data.remote.UserDto
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import de.theo687.deck.data.auth.Credentials
+import de.theo687.deck.data.Account
+import de.theo687.deck.data.Accounts
 import de.theo687.deck.data.auth.LoginFailedException
 import de.theo687.deck.data.auth.LoginFlowV2
 import de.theo687.deck.data.local.BoardEntity
@@ -49,13 +50,19 @@ sealed interface UiEvent {
 class MainViewModel(private val platform: DeckPlatform) : ViewModel() {
     private val loginFlow = LoginFlowV2()
 
-    val session = MutableStateFlow<Credentials?>(platform.credentials.load())
+    private val accounts = Accounts(platform)
+
+    /** Das aktive Konto; null = niemand angemeldet. */
+    val session = MutableStateFlow(accounts.active())
+    val accountList = MutableStateFlow(accounts.all())
+    /** true = Anmeldung eines weiteren Kontos läuft neben dem bestehenden. */
+    val addingAccount = MutableStateFlow(false)
     val loginUi = MutableStateFlow<LoginUi>(LoginUi.Idle)
     val refreshing = MutableStateFlow(false)
     val refreshError = MutableStateFlow<String?>(null)
 
     private val repository: StateFlow<DeckRepository?> = session
-        .map { c -> c?.let { platform.repository(it) } }
+        .map { a -> a?.let(accounts::repository) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** null = Standard: nur „Ich“. */
@@ -67,8 +74,8 @@ class MainViewModel(private val platform: DeckPlatform) : ViewModel() {
 
     val tasks: StateFlow<TasksUi> = repository.flatMapLatest { repo ->
         if (repo == null) flowOf(TasksUi())
-        else combine(repo.taskRows, repo.assignees, selection, session) { rows, assignees, sel, creds ->
-            val me = creds?.loginName.orEmpty()
+        else combine(repo.taskRows, repo.assignees, selection, session) { rows, assignees, sel, account ->
+            val me = account?.name.orEmpty()
             val effective = sel ?: setOf(me)
             TasksUi(
                 people = allPeople(assignees, me),
@@ -260,12 +267,11 @@ class MainViewModel(private val platform: DeckPlatform) : ViewModel() {
             try {
                 val s = loginFlow.start(serverInput)
                 loginUi.value = LoginUi.Waiting(s.loginUrl)
-                val creds = loginFlow.awaitCredentials(s)
-                platform.credentials.save(creds)
-                session.value = creds
+                val account = accounts.add(loginFlow.awaitCredentials(s))
+                addingAccount.value = false
                 platform.scheduleSync(settings.value, loggedIn = true)
                 loginUi.value = LoginUi.Idle
-                refresh()
+                show(account)
             } catch (e: LoginFailedException) {
                 loginUi.value = LoginUi.Failed(e.message ?: "Anmeldung fehlgeschlagen")
             }
@@ -276,6 +282,49 @@ class MainViewModel(private val platform: DeckPlatform) : ViewModel() {
         loginJob?.cancel()
         loginUi.value = LoginUi.Idle
     }
+
+    fun addAccount() {
+        addingAccount.value = true
+    }
+
+    fun cancelAddAccount() {
+        cancelLogin()
+        addingAccount.value = false
+    }
+
+    fun switchAccount(slot: Int) {
+        if (slot == session.value?.slot) return
+        val account = accounts.find(slot) ?: return
+        accounts.activate(slot)
+        show(account)
+    }
+
+    /** Stellt die Oberfläche auf [account] um und gleicht ab. */
+    private fun show(account: Account?) {
+        selection.value = null
+        comments.value = emptyList()
+        attachments.value = emptyList()
+        boardDetail.value = null
+        refreshError.value = null
+        refreshing.value = false
+        session.value = account
+        accountList.value = accounts.all()
+        refresh()
+        viewModelScope.launch { refreshWidget() }
+    }
+
+    fun setBoardColor(boardId: Long, color: String?) {
+        repository.value?.setBoardColor(boardId, color)
+        viewModelScope.launch { refreshWidget() }
+    }
+
+    fun moveBoard(boardId: Long, delta: Int) {
+        repository.value?.moveBoard(boards.value.map { it.id }, boardId, delta)
+        viewModelScope.launch { refreshWidget() }
+    }
+
+    /** Boards, deren Farbe vom Server abweicht. */
+    fun ownColor(boardId: Long): String? = repository.value?.boardColors?.get(boardId)
 
     fun togglePerson(uid: String, me: String) = selection.update { cur ->
         val set = (cur ?: setOf(me)).toMutableSet()
@@ -292,21 +341,22 @@ class MainViewModel(private val platform: DeckPlatform) : ViewModel() {
                 repo.refresh()
                 refreshWidget()
             } catch (e: Exception) {
-                refreshError.value = e.message ?: "Aktualisieren fehlgeschlagen"
+                // Nach einem Kontowechsel gehört der Fehler nicht mehr zur Anzeige.
+                if (repo === repository.value) refreshError.value = e.message ?: "Aktualisieren fehlgeschlagen"
             } finally {
-                refreshing.value = false
+                if (repo === repository.value) refreshing.value = false
             }
         }
     }
 
+    /** Meldet das aktive Konto ab; gibt es weitere, wird das nächste angezeigt. */
     fun logout() {
+        val slot = session.value?.slot ?: return
         viewModelScope.launch {
-            platform.credentials.clear()
-            platform.meta.clear()
-            platform.scheduleSync(settings.value, loggedIn = false)
-            platform.dao.clearEverything()
-            selection.value = null
-            session.value = null
+            accounts.remove(slot)
+            val next = accounts.active()
+            platform.scheduleSync(settings.value, loggedIn = next != null)
+            show(next)
         }
     }
 }
