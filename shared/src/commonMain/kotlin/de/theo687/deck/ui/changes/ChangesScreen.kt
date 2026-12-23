@@ -1,5 +1,15 @@
 package de.theo687.deck.ui.changes
 
+import kotlinx.datetime.Clock
+import de.theo687.deck.resources.ic_user
+import de.theo687.deck.resources.ic_comment
+import de.theo687.deck.resources.ic_close
+import de.theo687.deck.resources.ic_check_circle
+import de.theo687.deck.resources.ic_check
+import de.theo687.deck.resources.ic_calendar
+import de.theo687.deck.resources.ic_bell
+import de.theo687.deck.resources.ic_arrow_right
+import de.theo687.deck.resources.Res
 import de.theo687.deck.data.DueDay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.theo687.deck.R
 import de.theo687.deck.data.local.ChangeEventEntity
 import de.theo687.deck.data.sync.Kind
 import de.theo687.deck.ui.common.BoardSquare
@@ -60,13 +69,13 @@ private fun whenText(createdAt: Long, now: Long): String {
 }
 
 private fun iconFor(kind: String) = when (kind) {
-    Kind.ASSIGNED, Kind.UNASSIGNED -> R.drawable.ic_user
-    Kind.MOVED -> R.drawable.ic_arrow_right
-    Kind.DONE -> R.drawable.ic_check
-    Kind.DUE -> R.drawable.ic_calendar
-    Kind.RENAMED -> R.drawable.ic_comment
-    Kind.REMOVED -> R.drawable.ic_close
-    else -> R.drawable.ic_bell
+    Kind.ASSIGNED, Kind.UNASSIGNED -> Res.drawable.ic_user
+    Kind.MOVED -> Res.drawable.ic_arrow_right
+    Kind.DONE -> Res.drawable.ic_check
+    Kind.DUE -> Res.drawable.ic_calendar
+    Kind.RENAMED -> Res.drawable.ic_comment
+    Kind.REMOVED -> Res.drawable.ic_close
+    else -> Res.drawable.ic_bell
 }
 
 /** Änderungen: Ereignisse nach Tag gruppiert; Ungelesenes liegt auf einer Karte, „Alle gelesen“ steht in der ersten Gruppe. */
@@ -82,11 +91,11 @@ fun ChangesScreen(
     onOpenSettings: () -> Unit,
 ) {
     val today = DueDay.today()
-    val now = System.currentTimeMillis()
+    val now = Clock.System.now().toEpochMilliseconds()
     val anyUnread = events.any { !it.isRead }
     HeaderScaffold(title = "Änderungen", actions = { MeButton(me, onOpenSettings) }) {
         if (events.isEmpty()) {
-            StateBlock(R.drawable.ic_check_circle, "Alles im Blick", "Ändert jemand eine Karte oder weist dir etwas zu, steht es hier.")
+            StateBlock(Res.drawable.ic_check_circle, "Alles im Blick", "Ändert jemand eine Karte oder weist dir etwas zu, steht es hier.")
         } else {
             RefreshBox(refreshing, onRefresh) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 36.dp)) {

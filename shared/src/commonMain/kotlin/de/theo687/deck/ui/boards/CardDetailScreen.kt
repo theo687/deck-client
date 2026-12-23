@@ -1,5 +1,11 @@
 package de.theo687.deck.ui.boards
 
+import de.theo687.deck.ui.common.oneDecimal
+import de.theo687.deck.resources.ic_close
+import de.theo687.deck.resources.ic_clip
+import de.theo687.deck.resources.ic_check
+import de.theo687.deck.resources.ic_arrow_right
+import de.theo687.deck.resources.Res
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import de.theo687.deck.data.DueDay
@@ -50,7 +56,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.theo687.deck.R
 import de.theo687.deck.data.local.CardAssigneeEntity
 import de.theo687.deck.data.local.CardEntity
 import de.theo687.deck.data.local.StackEntity
@@ -116,7 +121,7 @@ fun CardDetailContent(
                     boardTitle + if (labels.isNotEmpty()) ", " + labels.joinToString(", ") else "",
                     color = OnPastel, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
-                IconBtn(R.drawable.ic_close, "Schließen", OnPastel, onClose)
+                IconBtn(Res.drawable.ic_close, "Schließen", OnPastel, onClose)
             }
             BasicTextField(
                 value = title, onValueChange = { title = it },
@@ -209,14 +214,14 @@ fun CardDetailContent(
                             Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)).background(if (it0.checked) c.ok else Color.Transparent)
                                 .border(2.dp, if (it0.checked) c.ok else c.ink2, RoundedCornerShape(8.dp)),
                             contentAlignment = Alignment.Center,
-                        ) { if (it0.checked) DeckIcon(R.drawable.ic_check, tint = MaterialTheme.colorScheme.background, size = 16.dp) }
+                        ) { if (it0.checked) DeckIcon(Res.drawable.ic_check, tint = MaterialTheme.colorScheme.background, size = 16.dp) }
                         Text(
                             it0.text, fontSize = 16.sp, modifier = Modifier.weight(1f),
                             textDecoration = if (it0.checked) TextDecoration.LineThrough else null,
                             color = if (it0.checked) c.ink2 else MaterialTheme.colorScheme.onBackground,
                         )
                     }
-                    IconBtn(R.drawable.ic_close, "Punkt entfernen", c.ink2, onClick = {
+                    IconBtn(Res.drawable.ic_close, "Punkt entfernen", c.ink2, onClick = {
                         description = removeChecklistLine(description, it0.lineIndex)
                         onSave(title.ifBlank { card.title }, description, due)
                     })
@@ -240,7 +245,7 @@ fun CardDetailContent(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable { onOpenAttachment(a) },
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        DeckIcon(R.drawable.ic_clip, tint = c.ink2)
+                        DeckIcon(Res.drawable.ic_clip, tint = c.ink2)
                         Text(a.data, modifier = Modifier.weight(1f), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         a.extendedData?.filesize?.takeIf { it > 0 }?.let { Text(formatSize(it), color = c.ink2, fontSize = 13.sp) }
                     }
@@ -265,7 +270,7 @@ fun CardDetailContent(
                         .clickable(enabled = comment.isNotBlank(), role = Role.Button) { onComment(comment); comment = "" }
                         .semantics { contentDescription = "Senden" },
                     contentAlignment = Alignment.Center,
-                ) { DeckIcon(R.drawable.ic_arrow_right, tint = if (comment.isNotBlank()) MaterialTheme.colorScheme.onSurface else c.ink2) }
+                ) { DeckIcon(Res.drawable.ic_arrow_right, tint = if (comment.isNotBlank()) MaterialTheme.colorScheme.onSurface else c.ink2) }
             }
             if (dirty && title.isNotBlank()) {
                 PrimaryButton("Änderungen speichern", onClick = { onSave(title, description, due) }, modifier = Modifier.padding(top = 16.dp))
@@ -321,7 +326,7 @@ private fun Modifier.drawBottomLine(color: Color, top: Boolean = false): Modifie
 )
 
 private fun formatSize(bytes: Long): String = when {
-    bytes >= 1_048_576 -> "%.1f MB".format(bytes / 1_048_576.0)
+    bytes >= 1_048_576 -> "${oneDecimal(bytes / 1_048_576.0)} MB"
     bytes >= 1024 -> "${bytes / 1024} KB"
     else -> "$bytes B"
 }

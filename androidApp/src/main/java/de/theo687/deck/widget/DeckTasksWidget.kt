@@ -128,12 +128,13 @@ private fun SmallCard(t: Tokens, open: List<TaskItem>, data: TasksData, openInte
                     Text("Alles erledigt", style = TextStyle(color = color(OnBoard), fontSize = 20.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium))
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (x.dueEpochDay != null) {
-                            Text(dayOfMonth(x.dueEpochDay).toString(), style = TextStyle(color = color(OnBoard), fontSize = 44.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium))
+                        val due = x.dueEpochDay
+                        if (due != null) {
+                            Text(dayOfMonth(due).toString(), style = TextStyle(color = color(OnBoard), fontSize = 44.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium))
                             Spacer(GlanceModifier.width(8.dp))
                             Column {
-                                Text(weekdayShort(x.dueEpochDay), style = TextStyle(color = color(OnBoard), fontSize = 13.sp, fontWeight = FontWeight.Medium))
-                                Text(monthShort(x.dueEpochDay), style = TextStyle(color = color(OnBoard), fontSize = 13.sp, fontWeight = FontWeight.Medium))
+                                Text(weekdayShort(due), style = TextStyle(color = color(OnBoard), fontSize = 13.sp, fontWeight = FontWeight.Medium))
+                                Text(monthShort(due), style = TextStyle(color = color(OnBoard), fontSize = 13.sp, fontWeight = FontWeight.Medium))
                             }
                         } else Text("Ohne Frist", style = TextStyle(color = color(OnBoard), fontSize = 14.sp, fontWeight = FontWeight.Medium))
                     }
@@ -227,7 +228,8 @@ private fun TaskRowItem(t: Tokens, item: TaskItem, data: TasksData) {
     } else {
         val overdue = item.group == TaskGroup.Overdue
         val board = boardColor(item.boardColor, item.boardId.toInt())
-        val soon = item.dueEpochDay != null && item.dueEpochDay - data.today in 0..1
+        val due = item.dueEpochDay
+        val soon = due != null && due - data.today in 0..1
         Row(
             GlanceModifier.fillMaxWidth().height(66.dp).background(color(t.surface)).cornerRadius(18.dp).padding(7.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -237,9 +239,9 @@ private fun TaskRowItem(t: Tokens, item: TaskItem, data: TasksData) {
                 verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val ink = if (overdue) t.bg else OnBoard
-                if (item.dueEpochDay != null) {
-                    Text(dayOfMonth(item.dueEpochDay).toString(), style = TextStyle(color = color(ink), fontSize = 24.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium))
-                    Text(monthShort(item.dueEpochDay), style = TextStyle(color = color(ink), fontSize = 11.sp, fontWeight = FontWeight.Medium))
+                if (due != null) {
+                    Text(dayOfMonth(due).toString(), style = TextStyle(color = color(ink), fontSize = 24.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium))
+                    Text(monthShort(due), style = TextStyle(color = color(ink), fontSize = 11.sp, fontWeight = FontWeight.Medium))
                 } else Text("–", style = TextStyle(color = color(ink), fontSize = 20.sp, fontWeight = FontWeight.Bold))
             }
             Column(GlanceModifier.padding(start = 12.dp).defaultWeight()) {

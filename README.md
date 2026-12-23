@@ -52,15 +52,19 @@ Dieselben Schritte plus ein minifizierter Release-Build laufen in der CI (`.gith
 ### Projektstruktur
 
 ```
-shared/            Kotlin-Multiplatform-Modul (Android und iOS), wird schrittweise befüllt
+shared/src/commonMain/          Gemeinsamer Code für Android und iOS
+├── kotlin/de/theo687/deck/
+│   ├── data/                   Deck-API (Ktor), Room-Datenbank, Login Flow v2, Datumslogik
+│   └── ui/                     Compose-Oberfläche: login, boards, tasks, changes, settings, theme
+└── composeResources/           Schriften und Icons
 androidApp/src/main/java/de/theo687/deck/
-├── data/        Deck-API (OkHttp), Room-Cache, Login Flow v2, Sync und Benachrichtigungen
-├── ui/          Compose-Oberfläche: login, boards, tasks, changes, settings, theme
-└── widget/      Homescreen-Widget (Glance)
-docs/            Release-Anleitung und Schrift-Lizenzen
+├── data/                       Repository, Sync, Benachrichtigungen, Updater, Schlüsselspeicher
+├── ui/settings/                Android-spezifische Einstellungen
+└── widget/                     Homescreen-Widgets (Glance)
+docs/                           Release-Anleitung und Schrift-Lizenzen
 ```
 
-Technik: Compose + Material 3, Navigation Compose, Room (mit KSP), WorkManager, Glance, OkHttp, kotlinx.serialization und Coroutines.
+Technik: Kotlin Multiplatform, Compose Multiplatform + Material 3, Room, Ktor, WorkManager, Glance, kotlinx.serialization und Coroutines.
 
 ## Release
 

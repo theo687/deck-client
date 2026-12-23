@@ -18,17 +18,6 @@ data class Snapshot(
     val assignees: List<CardAssigneeEntity>,
 )
 
-object Kind {
-    const val ASSIGNED = "ASSIGNED"
-    const val UNASSIGNED = "UNASSIGNED"
-    const val MOVED = "MOVED"
-    const val DONE = "DONE"
-    const val DUE = "DUE"
-    const val RENAMED = "RENAMED"
-    const val REMOVED = "REMOVED"
-    const val NEXTCLOUD = "NEXTCLOUD"
-}
-
 /**
  * Die Deck-API liefert keinen Änderungs-Feed, daher vergleicht der Client den alten mit dem neuen Stand.
  * Berücksichtigt werden nur Karten, die [me] zugewiesen sind (vorher oder nachher). Eigene Änderungen

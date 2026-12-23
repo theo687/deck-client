@@ -1,13 +1,10 @@
 package de.theo687.deck.ui.common
 
+import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import de.theo687.deck.data.DueDay
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.RepeatMode
@@ -47,7 +44,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -63,8 +59,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -76,8 +71,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.view.WindowCompat
-import de.theo687.deck.R
 import de.theo687.deck.ui.theme.DeckTheme
 import de.theo687.deck.ui.theme.Fraunces
 import de.theo687.deck.ui.theme.OnPastel
@@ -140,13 +133,21 @@ private val FALLBACK_BOARD_COLORS = listOf(0xFFD5DC7C, 0xFFC6B8EA, 0xFFF4B06A, 0
  * Boards, Kalenderblättern und Stapeln lesbar bleibt; ohne Farbe wählt der [index] eine Pastellfarbe aus dem Entwurf.
  */
 fun boardColor(hex: String?, index: Int = 0): Color {
-    val parsed = runCatching { Color(android.graphics.Color.parseColor("#" + hex!!.trimStart('#'))) }.getOrNull()
+    val parsed = hex?.let(::parseBoardHex)
     val c = parsed ?: return FALLBACK_BOARD_COLORS[index.mod(FALLBACK_BOARD_COLORS.size)]
     return if (c.luminance() < 0.4f) lerp(c, Color.White, 0.5f) else c
 }
 
+/** „RRGGBB“ oder „AARRGGBB“ mit oder ohne „#“; alles andere → null. */
+private fun parseBoardHex(hex: String): Color? {
+    val h = hex.trimStart('#')
+    if (h.length != 6 && h.length != 8) return null
+    val v = h.toLongOrNull(16) ?: return null
+    return Color(if (h.length == 6) 0xFF000000 or v else v)
+}
+
 @Composable
-fun DeckIcon(@DrawableRes id: Int, modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.onSurface, size: Dp = 22.dp, description: String? = null) {
+fun DeckIcon(id: DrawableResource, modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.onSurface, size: Dp = 22.dp, description: String? = null) {
     Icon(painter = painterResource(id), contentDescription = description, tint = tint, modifier = modifier.size(size))
 }
 
@@ -182,7 +183,7 @@ fun AvatarStack(names: List<String>, modifier: Modifier = Modifier, max: Int = 3
 
 /** Runde Icon-Taste (44 dp Touch-Ziel). */
 @Composable
-fun IconBtn(@DrawableRes icon: Int, description: String, tint: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun IconBtn(icon: DrawableResource, description: String, tint: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClick).semantics { contentDescription = description; role = Role.Button },
         contentAlignment = Alignment.Center,
@@ -200,25 +201,6 @@ fun MeButton(name: String, onClick: () -> Unit) {
         Box(Modifier.size(38.dp).clip(CircleShape).background(lerp(c.head, c.headInk, 0.18f)), contentAlignment = Alignment.Center) {
             Text(initials(name), color = c.headInk, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
-    }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
-
-/** Systemleisten-Symbole passend zur Farbe darunter (dunkle Symbole auf hellen Boardfarben). */
-@Composable
-fun SystemBarIcons(top: Color, bottom: Color) {
-    val view = LocalView.current
-    if (view.isInEditMode) return
-    SideEffect {
-        val window = view.context.findActivity()?.window ?: return@SideEffect
-        val ctl = WindowCompat.getInsetsController(window, view)
-        ctl.isAppearanceLightStatusBars = top.luminance() > 0.4f
-        ctl.isAppearanceLightNavigationBars = bottom.luminance() > 0.4f
     }
 }
 
@@ -331,7 +313,7 @@ fun SurfaceCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, co
 
 /** Leer- und Fehlerzustand: gestrichelte Geisterkarte, Serifen-Titel, kurzer Hinweis, optional Aktion. */
 @Composable
-fun StateBlock(@DrawableRes icon: Int, title: String, text: String? = null, action: Pair<String, () -> Unit>? = null) {
+fun StateBlock(icon: DrawableResource, title: String, text: String? = null, action: Pair<String, () -> Unit>? = null) {
     val c = DeckTheme.colors
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.padding(top = 14.dp).size(width = 104.dp, height = 128.dp)) {

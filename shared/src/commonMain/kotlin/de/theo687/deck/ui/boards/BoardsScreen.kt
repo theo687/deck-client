@@ -1,5 +1,9 @@
 package de.theo687.deck.ui.boards
 
+import de.theo687.deck.resources.ic_wifi
+import de.theo687.deck.resources.ic_board
+import de.theo687.deck.resources.ic_arrow_right
+import de.theo687.deck.resources.Res
 import de.theo687.deck.data.DueDay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,7 +47,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.theo687.deck.NextCard
-import de.theo687.deck.R
 import de.theo687.deck.data.local.BoardEntity
 import de.theo687.deck.ui.common.DeckIcon
 import de.theo687.deck.ui.common.HeaderScaffold
@@ -94,14 +97,14 @@ fun BoardsScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(dueText(due, errOnHead(c.head)), color = c.headInk, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                DeckIcon(R.drawable.ic_arrow_right, tint = c.headInk, size = 20.dp)
+                DeckIcon(Res.drawable.ic_arrow_right, tint = c.headInk, size = 20.dp)
             }
         },
     ) {
         when {
             boards.isEmpty() && loading -> Skeletons()
-            boards.isEmpty() && error != null -> StateBlock(R.drawable.ic_wifi, "Keine Verbindung", "Dein Server antwortet nicht. Zuletzt geladene Boards bleiben lesbar.", "Erneut versuchen" to onRetry)
-            boards.isEmpty() -> StateBlock(R.drawable.ic_board, "Noch keine Boards", "Lege in Nextcloud Deck ein Board an. Es erscheint hier automatisch.")
+            boards.isEmpty() && error != null -> StateBlock(Res.drawable.ic_wifi, "Keine Verbindung", "Dein Server antwortet nicht. Zuletzt geladene Boards bleiben lesbar.", "Erneut versuchen" to onRetry)
+            boards.isEmpty() -> StateBlock(Res.drawable.ic_board, "Noch keine Boards", "Lege in Nextcloud Deck ein Board an. Es erscheint hier automatisch.")
             else -> RefreshBox(loading, onRetry) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 36.dp)) {
                     itemsIndexed(boards, key = { _, b -> b.id }) { i, b ->
