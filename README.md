@@ -54,17 +54,23 @@ Dieselben Schritte plus ein minifizierter Release-Build laufen in der CI (`.gith
 ```
 shared/src/commonMain/          Gemeinsamer Code für Android und iOS
 ├── kotlin/de/theo687/deck/
-│   ├── data/                   Deck-API (Ktor), Room-Datenbank, Login Flow v2, Datumslogik
+│   ├── DeckRoot.kt             App-Gerüst (Navigation), MainViewModel, DeckPlatform (Plattform-Schnittstelle)
+│   ├── data/                   Deck-API (Ktor), Room-Datenbank, Repository, Login Flow v2, Änderungserkennung
 │   └── ui/                     Compose-Oberfläche: login, boards, tasks, changes, settings, theme
 └── composeResources/           Schriften und Icons
+iosApp/                         Swift-Hülle: Schlüsselbund, Browser, Vorschau (XcodeGen)
 androidApp/src/main/java/de/theo687/deck/
-├── data/                       Repository, Sync, Benachrichtigungen, Updater, Schlüsselspeicher
+├── data/                       Hintergrund-Sync, Benachrichtigungen, Updater, Schlüsselspeicher
 ├── ui/settings/                Android-spezifische Einstellungen
 └── widget/                     Homescreen-Widgets (Glance)
 docs/                           Release-Anleitung und Schrift-Lizenzen
 ```
 
 Technik: Kotlin Multiplatform, Compose Multiplatform + Material 3, Room, Ktor, WorkManager, Glance, kotlinx.serialization und Coroutines.
+
+## iOS
+
+Die iOS-App teilt Logik und Oberfläche mit Android; `iosApp/` enthält nur die Swift-Hülle. Ein Mac ist nicht nötig: **Actions → iOS (macOS) → Run workflow** baut die App und legt `Deck-unsigned.ipa` als Artefakt `deck-ios` ab. Die IPA wird auf dem iPhone mit SideStore signiert und installiert. Auf einem Mac: `xcodegen generate --spec iosApp/project.yml`, dann `iosApp/Deck.xcodeproj` öffnen.
 
 ## Release
 

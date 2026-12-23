@@ -1,13 +1,10 @@
 package de.theo687.deck
 
 import de.theo687.deck.data.DueDay
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.theo687.deck.data.DeckRepository
-import androidx.glance.appwidget.updateAll
 import de.theo687.deck.data.ToggleResult
-import de.theo687.deck.widget.DeckTasksWidget
 import de.theo687.deck.data.local.CardEntity
 import de.theo687.deck.data.local.StackEntity
 import de.theo687.deck.data.remote.AttachmentDto
@@ -24,7 +21,6 @@ import de.theo687.deck.data.auth.LoginFlowV2
 import de.theo687.deck.data.local.BoardEntity
 import de.theo687.deck.data.local.ChangeEventEntity
 import de.theo687.deck.data.sync.SettingsState
-import de.theo687.deck.data.sync.SyncScheduler
 import de.theo687.deck.ui.tasks.Person
 import de.theo687.deck.ui.tasks.TaskGroup
 import de.theo687.deck.ui.tasks.TaskItem
@@ -50,17 +46,16 @@ sealed interface UiEvent {
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class MainViewModel(app: Application) : AndroidViewModel(app) {
-    private val deckApp = app as DeckApp
+class MainViewModel(private val platform: DeckPlatform) : ViewModel() {
     private val loginFlow = LoginFlowV2()
 
-    val session = MutableStateFlow<Credentials?>(deckApp.credentialStore.load())
+    val session = MutableStateFlow<Credentials?>(platform.credentials.load())
     val loginUi = MutableStateFlow<LoginUi>(LoginUi.Idle)
     val refreshing = MutableStateFlow(false)
     val refreshError = MutableStateFlow<String?>(null)
 
     private val repository: StateFlow<DeckRepository?> = session
-        .map { c -> c?.let { deckApp.repository(it) } }
+        .map { c -> c?.let { platform.repository(it) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** null = Standard: nur „Ich“. */
@@ -105,16 +100,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.markEventsRead() }
     }
 
-    val settings = MutableStateFlow(deckApp.settings.load())
+    val settings = MutableStateFlow(platform.settings.load())
 
     fun updateSettings(change: (SettingsState) -> SettingsState) {
         val old = settings.value
         val next = change(old)
         settings.value = next
-        deckApp.settings.save(next)
+        platform.settings.save(next)
         // Nur neu planen, wenn sich der Abgleich selbst ändert (nicht bei Farben oder Darstellung).
         if (next.syncEnabled != old.syncEnabled || next.intervalMinutes != old.intervalMinutes) {
-            SyncScheduler.apply(deckApp, next, loggedIn = session.value != null)
+            platform.scheduleSync(next, loggedIn = session.value != null)
         }
     }
 
@@ -171,7 +166,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun refreshWidget() {
-        runCatching { DeckTasksWidget().updateAll(deckApp) }
+        runCatching { platform.refreshWidgets() }
     }
 
     fun shiftCard(cardId: Long, delta: Int) {
@@ -218,21 +213,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Lädt den Anhang in den Cache und öffnet ihn mit einer passenden App. */
+    /** Lädt den Anhang und öffnet ihn mit einer passenden App. */
     fun openAttachment(card: CardEntity, attachment: AttachmentDto) {
         val repo = repository.value ?: return
-        val app = getApplication<Application>()
         viewModelScope.launch {
             try {
-                val dir = java.io.File(app.cacheDir, "attachments").apply { mkdirs() }
-                val safeName = attachment.data.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "datei" }
-                val file = java.io.File(dir, "${attachment.id}_$safeName")
-                repo.downloadAttachment(card, attachment, file)
-                val uri = androidx.core.content.FileProvider.getUriForFile(app, "${app.packageName}.files", file)
-                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW)
-                    .setDataAndType(uri, attachment.extendedData?.mimetype ?: "*/*")
-                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                app.startActivity(intent)
+                platform.openAttachment(repo, card, attachment)
             } catch (e: Exception) {
                 _events.emit(UiEvent.Message("Anhang konnte nicht geöffnet werden"))
             }
@@ -275,9 +261,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val s = loginFlow.start(serverInput)
                 loginUi.value = LoginUi.Waiting(s.loginUrl)
                 val creds = loginFlow.awaitCredentials(s)
-                deckApp.credentialStore.save(creds)
+                platform.credentials.save(creds)
                 session.value = creds
-                SyncScheduler.apply(deckApp, settings.value, loggedIn = true)
+                platform.scheduleSync(settings.value, loggedIn = true)
                 loginUi.value = LoginUi.Idle
                 refresh()
             } catch (e: LoginFailedException) {
@@ -315,10 +301,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun logout() {
         viewModelScope.launch {
-            deckApp.credentialStore.clear()
-            deckApp.meta.edit().clear().apply()
-            SyncScheduler.apply(deckApp, settings.value, loggedIn = false)
-            deckApp.database.dao().clearEverything()
+            platform.credentials.clear()
+            platform.meta.clear()
+            platform.scheduleSync(settings.value, loggedIn = false)
+            platform.dao.clearEverything()
             selection.value = null
             session.value = null
         }

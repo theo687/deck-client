@@ -11,3 +11,5 @@
 .cxx/
 *.jks
 *.keystore
+/iosApp/Deck.xcodeproj/
+/iosApp/Deck/Info.plist

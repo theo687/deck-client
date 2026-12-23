@@ -1,6 +1,5 @@
 package de.theo687.deck.data
 
-import android.content.SharedPreferences
 import de.theo687.deck.data.local.BoardEntity
 import de.theo687.deck.data.local.CardAssigneeEntity
 import de.theo687.deck.data.local.CardEntity
@@ -21,9 +20,8 @@ import de.theo687.deck.data.remote.UserDto
 import de.theo687.deck.data.remote.DeckApi
 import de.theo687.deck.data.remote.DeckApiException
 import de.theo687.deck.ui.tasks.isDoneStack
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.IOException
+import kotlinx.datetime.Clock
+import kotlinx.io.IOException
 
 /** Ergebnis von „Abhaken / Wieder öffnen“. */
 sealed interface ToggleResult {
@@ -37,7 +35,7 @@ sealed interface ToggleResult {
 class DeckRepository(
     private val api: DeckApi,
     private val dao: DeckDao,
-    private val meta: SharedPreferences,
+    private val meta: KeyValueStore,
     private val me: String,
 ) {
     val boards = dao.observeBoards()
@@ -81,7 +79,7 @@ class DeckRepository(
                 }
             }
         }
-        if (doneField) meta.edit().putBoolean(KEY_DONE_FIELD, true).apply()
+        if (doneField) meta.putBoolean(KEY_DONE_FIELD, true)
         val firstSync = dao.allBoards().isEmpty()
         val events = if (firstSync) emptyList() else diffSnapshots(
             Snapshot(dao.allBoards(), dao.allStacks(), dao.allCards(), dao.allAssignees()),
@@ -98,7 +96,7 @@ class DeckRepository(
         val deck = api.notifications().filter { it.app == "deck" }
         val last = meta.getLong(KEY_NC_LAST, -1L)
         val maxId = deck.maxOfOrNull { it.id } ?: return emptyList()
-        meta.edit().putLong(KEY_NC_LAST, maxOf(maxId, last)).apply()
+        meta.putLong(KEY_NC_LAST, maxOf(maxId, last))
         if (last < 0) return emptyList()
         val fresh = deck.filter { it.id > last }.sortedBy { it.id }
             .map { NewEvent(null, "Nextcloud", Kind.NEXTCLOUD, it.subject.ifBlank { it.message }) }
@@ -108,7 +106,7 @@ class DeckRepository(
 
     private suspend fun saveEvents(events: List<NewEvent>) {
         if (events.isEmpty()) return
-        val now = System.currentTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         dao.insertEvents(events.map { ChangeEventEntity(cardId = it.cardId, boardTitle = it.boardTitle, kind = it.kind, text = it.text, createdAt = now) })
         dao.trimEvents()
     }
@@ -196,11 +194,9 @@ class DeckRepository(
 
     suspend fun attachments(card: CardEntity): List<AttachmentDto> = api.attachments(card.boardId, card.stackId, card.id)
 
-    suspend fun downloadAttachment(card: CardEntity, attachment: AttachmentDto, target: java.io.File) = withContext(Dispatchers.IO) {
-        target.outputStream().use { out ->
-            api.downloadAttachment(card.boardId, card.stackId, card.id, attachment.id) { buffer, length -> out.write(buffer, 0, length) }
-        }
-    }
+    /** Reicht den Anhang blockweise an [onChunk]; die Plattform schreibt die Datei. */
+    suspend fun downloadAttachment(card: CardEntity, attachment: AttachmentDto, onChunk: suspend (ByteArray, Int) -> Unit) =
+        api.downloadAttachment(card.boardId, card.stackId, card.id, attachment.id, onChunk)
 
     suspend fun comments(cardId: Long): List<CommentDto> = api.comments(cardId)
 

@@ -17,16 +17,9 @@ import de.theo687.deck.data.sync.SettingsState
 import de.theo687.deck.ui.common.OutlineButton
 import de.theo687.deck.ui.theme.DeckTheme
 
-/** Die gemeinsame Einstellungsseite, ergänzt um das, was nur Android kann. */
+/** Das, was die gemeinsame Einstellungsseite nur von Android bekommen kann. */
 @Composable
-fun AndroidSettingsScreen(
-    state: SettingsState,
-    account: String,
-    darkNow: Boolean,
-    onBack: () -> Unit,
-    onChange: ((SettingsState) -> SettingsState) -> Unit,
-    onLogout: () -> Unit,
-) {
+fun androidSettingsPlatform(onChange: ((SettingsState) -> SettingsState) -> Unit): SettingsPlatform {
     val context = LocalContext.current
     val canPost = rememberCanPostNotifications()
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -34,7 +27,7 @@ fun AndroidSettingsScreen(
         // Abgelehnt: Android zeigt die Abfrage nach wiederholter Ablehnung nicht mehr, dann hilft nur die System-Einstellung.
         else openAppNotificationSettings(context)
     }
-    val platform = SettingsPlatform(
+    return SettingsPlatform(
         canPostNotifications = canPost,
         onRequestNotifications = {
             if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -52,5 +45,4 @@ fun AndroidSettingsScreen(
             )
         },
     )
-    SettingsScreen(platform, state, account, darkNow, onBack, onChange, onLogout)
 }
