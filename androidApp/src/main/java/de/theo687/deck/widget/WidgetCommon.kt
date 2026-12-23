@@ -3,9 +3,12 @@ package de.theo687.deck.widget
 import android.content.Context
 import android.content.res.Configuration
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
@@ -55,7 +58,8 @@ private val widgetRevision = MutableStateFlow(0)
 @Composable
 internal fun <T> liveWidgetData(initial: T, load: suspend () -> T): T {
     val revision by widgetRevision.collectAsState()
-    val data by produceState(initial, revision) { value = load() }
+    var data by remember { mutableStateOf(initial) }
+    LaunchedEffect(revision) { data = load() }
     return data
 }
 
