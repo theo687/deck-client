@@ -1,12 +1,8 @@
 package de.theo687.deck.ui.settings
 
+import de.theo687.deck.resources.ic_back
+import de.theo687.deck.resources.Res
 import androidx.compose.foundation.layout.widthIn
-import android.Manifest
-import android.content.Intent
-import android.os.Build
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,17 +36,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.theo687.deck.data.sync.SettingsState
-import de.theo687.deck.R
 import de.theo687.deck.ui.common.DeckToggle
 import de.theo687.deck.ui.common.IconBtn
 import de.theo687.deck.ui.common.OutlineButton
 import de.theo687.deck.ui.common.Pickr
 import de.theo687.deck.ui.common.SystemBarIcons
+import de.theo687.deck.ui.common.oneDecimal
 import de.theo687.deck.ui.theme.DeckTheme
 import de.theo687.deck.ui.theme.PALETTE_GRAPHITE
 import de.theo687.deck.ui.theme.PALETTE_OLIVE
@@ -62,8 +57,21 @@ import de.theo687.deck.ui.theme.parseHex
 import de.theo687.deck.ui.theme.toHex
 import androidx.compose.material3.Text as M3Text
 
+/** Alles, was nur die Plattform kann: Benachrichtigungsrechte, Updates, Akku-Hinweise, Kopier-Bestätigung. */
+class SettingsPlatform(
+    val canPostNotifications: Boolean,
+    /** Fragt die Berechtigung an (oder öffnet die System-Einstellung), wenn noch keine vorliegt. */
+    val onRequestNotifications: () -> Unit,
+    val onColorsCopied: () -> Unit = {},
+    /** Abschnitt „Updates“; auf iOS leer, dort aktualisiert SideStore. */
+    val updates: @Composable () -> Unit = {},
+    /** Plattformspezifische Hinweise (z. B. Akku-Optimierung unter Android). */
+    val battery: @Composable () -> Unit = {},
+)
+
 @Composable
 fun SettingsScreen(
+    platform: SettingsPlatform,
     state: SettingsState,
     account: String,
     darkNow: Boolean,
@@ -71,19 +79,13 @@ fun SettingsScreen(
     onChange: ((SettingsState) -> SettingsState) -> Unit,
     onLogout: () -> Unit,
 ) {
-    val context = LocalContext.current
     val c = DeckTheme.colors
-    val canPost = rememberCanPostNotifications()
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) onChange { it.copy(notificationsEnabled = true) }
-        // Abgelehnt: Android zeigt die Abfrage nach wiederholter Ablehnung nicht mehr, dann hilft nur die System-Einstellung.
-        else openAppNotificationSettings(context)
-    }
+    val canPost = platform.canPostNotifications
 
     SystemBarIcons(c.head, MaterialTheme.colorScheme.background)
     Column(Modifier.fillMaxSize().background(c.head).statusBarsPadding()) {
         Row(Modifier.padding(start = 10.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconBtn(R.drawable.ic_back, "Zurück zu den Boards", c.headInk, onBack)
+            IconBtn(Res.drawable.ic_back, "Zurück zu den Boards", c.headInk, onBack)
         }
         Text(
             "Einstellungen", color = c.headInk, maxLines = 1,
@@ -109,10 +111,8 @@ fun SettingsScreen(
             }
             SettingRow("Hinweise bei Änderungen", sub = if (canPost) "Kommentare, Zuweisungen, Verschiebungen" else "Android blockiert Benachrichtigungen, zum Erlauben antippen", first = true) {
                 DeckToggle(state.notificationsEnabled && canPost, { on ->
-                    if (on && !canPost) {
-                        if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        else openAppNotificationSettings(context)
-                    } else onChange { it.copy(notificationsEnabled = on) }
+                    if (on && !canPost) platform.onRequestNotifications()
+                    else onChange { it.copy(notificationsEnabled = on) }
                 })
             }
             SettingRow("Hintergrund-Abgleich", sub = "Prüft regelmäßig auf Änderungen") {
@@ -125,13 +125,11 @@ fun SettingsScreen(
             )
             SettingRow("Konto", sub = account) {}
 
-            ColorEditor(state, darkNow, onChange)
+            ColorEditor(state, darkNow, onChange, platform.onColorsCopied)
 
             HorizontalDivider(color = c.line, modifier = Modifier.padding(top = 14.dp))
-            UpdateSection()
-            HorizontalDivider(color = c.line, modifier = Modifier.padding(top = 14.dp))
-            SettingRow("Akku", sub = "Samsung (One UI) verzögert Hintergrundjobs gern. Nimm die App von der Akku-Optimierung aus, damit Hinweise pünktlich kommen.") {}
-            OutlineButton("Akku-Einstellungen öffnen", { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, Modifier.padding(top = 10.dp))
+            platform.updates()
+            platform.battery()
             OutlineButton("Abmelden", onLogout, Modifier.padding(top = 12.dp))
         }
     }
@@ -139,7 +137,7 @@ fun SettingsScreen(
 
 /** Zeile wie im Entwurf: mindestens 68 dp, Trennlinie unten, Beschriftung links, Wert oder Schalter rechts. */
 @Composable
-private fun SettingRow(title: String, sub: String? = null, first: Boolean = false, trailing: @Composable () -> Unit) {
+fun SettingRow(title: String, sub: String? = null, first: Boolean = false, trailing: @Composable () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = 4.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -158,7 +156,7 @@ private fun SettingRow(title: String, sub: String? = null, first: Boolean = fals
  * Kontrastanzeige, Zurücksetzen. Gilt für den gerade aktiven Modus (Hell oder Dunkel).
  */
 @Composable
-private fun ColorEditor(state: SettingsState, dark: Boolean, onChange: ((SettingsState) -> SettingsState) -> Unit) {
+private fun ColorEditor(state: SettingsState, dark: Boolean, onChange: ((SettingsState) -> SettingsState) -> Unit, onCopied: () -> Unit) {
     val c = DeckTheme.colors
     var key by rememberSaveable { mutableStateOf("accent") }
     val overrides = if (dark) state.colorsDark else state.colorsLight
@@ -211,15 +209,14 @@ private fun ColorEditor(state: SettingsState, dark: Boolean, onChange: ((Setting
 
     val a = contrastRatio(tokens.ink, tokens.bg)
     val b = contrastRatio(tokens.accentInk, tokens.accent)
-    Text("Text auf Hintergrund: ${"%.1f".format(a)}:1" + if (a < 4.5f) " (zu schwach, Ziel 4,5)" else "", color = if (a < 4.5f) Color(0xFFD0473A) else c.ink2, fontSize = 12.5.sp, fontWeight = if (a < 4.5f) FontWeight.SemiBold else FontWeight.Normal)
-    Text("Schrift auf Akzent: ${"%.1f".format(b)}:1" + if (b < 4.5f) " (zu schwach, Ziel 4,5)" else "", color = if (b < 4.5f) Color(0xFFD0473A) else c.ink2, fontSize = 12.5.sp, fontWeight = if (b < 4.5f) FontWeight.SemiBold else FontWeight.Normal)
+    Text("Text auf Hintergrund: ${oneDecimal(a.toDouble())}:1" + if (a < 4.5f) " (zu schwach, Ziel 4,5)" else "", color = if (a < 4.5f) Color(0xFFD0473A) else c.ink2, fontSize = 12.5.sp, fontWeight = if (a < 4.5f) FontWeight.SemiBold else FontWeight.Normal)
+    Text("Schrift auf Akzent: ${oneDecimal(b.toDouble())}:1" + if (b < 4.5f) " (zu schwach, Ziel 4,5)" else "", color = if (b < 4.5f) Color(0xFFD0473A) else c.ink2, fontSize = 12.5.sp, fontWeight = if (b < 4.5f) FontWeight.SemiBold else FontWeight.Normal)
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-    val copied = androidx.compose.ui.platform.LocalContext.current
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         TextButton(onClick = {
             val line = { m: Map<String, String> -> editableTokens.joinToString("; ") { (k, _) -> "--$k: ${m[k] ?: "(Standard)"}" } }
             clipboard.setText(androidx.compose.ui.text.AnnotatedString("light: ${line(state.colorsLight)}\ndark: ${line(state.colorsDark)}"))
-            android.widget.Toast.makeText(copied, "Farbwerte kopiert", android.widget.Toast.LENGTH_SHORT).show()
+            onCopied()
         }) { Text("Werte kopieren") }
         TextButton(onClick = { onChange { s -> if (dark) s.copy(colorsDark = emptyMap()) else s.copy(colorsLight = emptyMap()) } }) { Text("Zurücksetzen") }
     }

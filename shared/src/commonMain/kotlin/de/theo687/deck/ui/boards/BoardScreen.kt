@@ -1,5 +1,14 @@
 package de.theo687.deck.ui.boards
 
+import org.jetbrains.compose.resources.DrawableResource
+import de.theo687.deck.resources.ic_up
+import de.theo687.deck.resources.ic_search
+import de.theo687.deck.resources.ic_plus
+import de.theo687.deck.resources.ic_close
+import de.theo687.deck.resources.ic_check_circle
+import de.theo687.deck.resources.ic_card_plus
+import de.theo687.deck.resources.ic_back
+import de.theo687.deck.resources.Res
 import de.theo687.deck.ui.common.FitText
 import de.theo687.deck.data.DueDay
 import androidx.compose.animation.AnimatedVisibility
@@ -81,7 +90,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.theo687.deck.R
 import de.theo687.deck.data.local.CardAssigneeEntity
 import de.theo687.deck.data.local.CardEntity
 import de.theo687.deck.data.local.StackEntity
@@ -162,7 +170,7 @@ fun BoardScreen(
     Column(Modifier.fillMaxSize().background(color).statusBarsPadding()) {
         // Kopf: Zurück, Filter, Mitglieder
         Row(Modifier.padding(start = 10.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IconBtn(R.drawable.ic_back, "Zurück zu den Boards", OnPastel, onBack)
+            IconBtn(Res.drawable.ic_back, "Zurück zu den Boards", OnPastel, onBack)
             Box(Modifier.weight(1f))
             Box(Modifier.semantics { stateDescription = if (onlyMine) "An" else "Aus" }) {
                 FilterPill("Nur meine", onlyMine, OnPastel, onClick = { onlyMine = !onlyMine })
@@ -188,12 +196,12 @@ fun BoardScreen(
         Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(MaterialTheme.colorScheme.background)) {
             when {
                 stacks.isEmpty() && loading -> Skeletons()
-                stacks.isEmpty() -> StateBlock(R.drawable.ic_card_plus, "Hier ist es ruhig", "Dieses Board hat noch keine Stapel.")
+                stacks.isEmpty() -> StateBlock(Res.drawable.ic_card_plus, "Hier ist es ruhig", "Dieses Board hat noch keine Stapel.")
                 else -> Column(Modifier.fillMaxSize()) {
                     AnimatedVisibility(searching) {
                         Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                             DeckField(query, { query = it }, "Karte suchen", Modifier.weight(1f).focusRequester(search), height = 48.dp)
-                            IconBtn(R.drawable.ic_close, "Suche schließen", MaterialTheme.colorScheme.onBackground, { searching = false; query = "" })
+                            IconBtn(Res.drawable.ic_close, "Suche schließen", MaterialTheme.colorScheme.onBackground, { searching = false; query = "" })
                         }
                         LaunchedEffect(Unit) { search.requestFocus() }
                     }
@@ -206,9 +214,9 @@ fun BoardScreen(
                         val doneStack = stack.id in doneStackIds
                         RefreshBox(loading, onRefresh) {
                             if (list.isEmpty()) {
-                                if (query.isNotBlank() || onlyMine) StateBlock(R.drawable.ic_close, "Nichts gefunden", "Keine Karte passt zu Suche oder Filter.")
-                                else if (doneStack) StateBlock(R.drawable.ic_check_circle, "Noch nichts erledigt", "Fertige Karten landen hier.")
-                                else StateBlock(R.drawable.ic_card_plus, "Hier ist es ruhig", "Über das Plus legst du eine Karte an.")
+                                if (query.isNotBlank() || onlyMine) StateBlock(Res.drawable.ic_close, "Nichts gefunden", "Keine Karte passt zu Suche oder Filter.")
+                                else if (doneStack) StateBlock(Res.drawable.ic_check_circle, "Noch nichts erledigt", "Fertige Karten landen hier.")
+                                else StateBlock(Res.drawable.ic_card_plus, "Hier ist es ruhig", "Über das Plus legst du eine Karte an.")
                             }
                             LazyColumn(Modifier.fillMaxSize(), state = lists.getValue(stack.id), contentPadding = PaddingValues(top = 18.dp, bottom = 116.dp)) {
                                 itemsIndexed(list, key = { _, card -> card.id }) { n, card ->
@@ -294,9 +302,9 @@ private fun Rail(open: Boolean, color: Color, onToggle: () -> Unit, onTop: () ->
     Column(modifier.navigationBarsPadding().padding(end = 16.dp, bottom = 24.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         AnimatedVisibility(open, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                RailItem("Nach oben", R.drawable.ic_up, onTop)
-                RailItem("Suchen", R.drawable.ic_search, onSearch)
-                RailItem("Neue Karte", R.drawable.ic_card_plus, onNew)
+                RailItem("Nach oben", Res.drawable.ic_up, onTop)
+                RailItem("Suchen", Res.drawable.ic_search, onSearch)
+                RailItem("Neue Karte", Res.drawable.ic_card_plus, onNew)
             }
         }
         Box(Modifier.padding(end = 4.dp, bottom = 2.dp).size(width = 56.dp, height = 68.dp)) {
@@ -306,7 +314,7 @@ private fun Rail(open: Boolean, color: Color, onToggle: () -> Unit, onTop: () ->
                     .clickable(role = Role.Button, onClick = onToggle)
                     .semantics { contentDescription = "Funktionen"; stateDescription = if (open) "Offen" else "Zu" },
                 contentAlignment = Alignment.Center,
-            ) { DeckIcon(R.drawable.ic_plus, tint = MaterialTheme.colorScheme.onPrimary, size = 28.dp, modifier = Modifier.graphicsLayer { rotationZ = plus }) }
+            ) { DeckIcon(Res.drawable.ic_plus, tint = MaterialTheme.colorScheme.onPrimary, size = 28.dp, modifier = Modifier.graphicsLayer { rotationZ = plus }) }
         }
     }
 }
@@ -314,7 +322,7 @@ private fun Rail(open: Boolean, color: Color, onToggle: () -> Unit, onTop: () ->
 private fun Modifier.matchParentSizeCompat(): Modifier = this.size(width = 56.dp, height = 68.dp)
 
 @Composable
-private fun RailItem(label: String, icon: Int, onClick: () -> Unit) {
+private fun RailItem(label: String, icon: DrawableResource, onClick: () -> Unit) {
     Row(
         Modifier.heightIn(min = 48.dp).shadow(6.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 18.dp),
@@ -407,7 +415,7 @@ private fun NewCardSheet(
             Column(Modifier.fillMaxWidth().background(color).padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 20.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(boardTitle, color = OnPastel, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1)
-                    IconBtn(R.drawable.ic_close, "Schließen", OnPastel, onDismiss)
+                    IconBtn(Res.drawable.ic_close, "Schließen", OnPastel, onDismiss)
                 }
                 Text("Neue Karte", color = OnPastel, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 4.dp))
             }

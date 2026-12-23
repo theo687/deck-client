@@ -7,7 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.annotation.DrawableRes
+import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -62,6 +62,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.theo687.deck.data.update.UpdateCheck
 import de.theo687.deck.data.update.Updater
+import de.theo687.deck.resources.Res
+import de.theo687.deck.resources.nav_boards
+import de.theo687.deck.resources.nav_boards_fill
+import de.theo687.deck.resources.nav_changes
+import de.theo687.deck.resources.nav_changes_fill
+import de.theo687.deck.resources.nav_tasks
+import de.theo687.deck.resources.nav_tasks_fill
 import de.theo687.deck.ui.boards.BoardScreen
 import de.theo687.deck.ui.boards.BoardsScreen
 import de.theo687.deck.ui.boards.DueSummary
@@ -74,7 +81,7 @@ import de.theo687.deck.ui.changes.ChangesScreen
 import de.theo687.deck.ui.common.DeckIcon
 import de.theo687.deck.ui.login.LoginScreen
 import de.theo687.deck.ui.settings.NotificationPermissionPrompt
-import de.theo687.deck.ui.settings.SettingsScreen
+import de.theo687.deck.ui.settings.AndroidSettingsScreen
 import de.theo687.deck.ui.settings.checkForUpdate
 import de.theo687.deck.ui.tasks.TasksScreen
 import de.theo687.deck.ui.theme.DeckTheme
@@ -124,10 +131,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab(val label: String, @DrawableRes val icon: Int, @DrawableRes val fill: Int) {
-    Boards("Boards", R.drawable.nav_boards, R.drawable.nav_boards_fill),
-    Tasks("Aufgaben", R.drawable.nav_tasks, R.drawable.nav_tasks_fill),
-    Changes("Änderungen", R.drawable.nav_changes, R.drawable.nav_changes_fill),
+private enum class Tab(val label: String, val icon: DrawableResource, val fill: DrawableResource) {
+    Boards("Boards", Res.drawable.nav_boards, Res.drawable.nav_boards_fill),
+    Tasks("Aufgaben", Res.drawable.nav_tasks, Res.drawable.nav_tasks_fill),
+    Changes("Änderungen", Res.drawable.nav_changes, Res.drawable.nav_changes_fill),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -226,7 +233,7 @@ private fun MainShell(vm: MainViewModel, widgetBoard: Pair<Long, Boolean>?, onWi
                 label = "screen",
             ) { (boardId, inSettings, currentTab) ->
                 when {
-                    inSettings -> SettingsScreen(
+                    inSettings -> AndroidSettingsScreen(
                         settings, account = me, darkNow = darkNow, onBack = { settingsOpen = false },
                         onChange = vm::updateSettings, onLogout = vm::logout,
                     )
@@ -328,7 +335,7 @@ private fun dueSummary(ui: TasksUi, me: String): DueSummary {
     val today = DueDay.today()
     val mine = ui.groups.filterKeys { it != TaskGroup.Done }.values.flatten().filter { t -> t.people.any { it.uid == me } }
     return DueSummary(
-        overdue = mine.count { it.dueEpochDay != null && it.dueEpochDay < today },
+        overdue = mine.count { t -> t.dueEpochDay.let { it != null && it < today } },
         today = mine.count { it.dueEpochDay == today },
         tomorrow = mine.count { it.dueEpochDay == today + 1 },
     )

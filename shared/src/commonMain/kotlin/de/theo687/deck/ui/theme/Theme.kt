@@ -136,6 +136,6 @@ fun DeckTheme(
     }
     val tokens = applyOverrides(baseTokens(dark, palette), if (dark) overridesDark else overridesLight, dark)
     CompositionLocalProvider(LocalDeckColors provides tokens.toDeckColors()) {
-        MaterialTheme(colorScheme = tokens.toScheme(dark), typography = DeckTypography, shapes = DeckShapes, content = content)
+        MaterialTheme(colorScheme = tokens.toScheme(dark), typography = deckTypography(), shapes = DeckShapes, content = content)
     }
 }

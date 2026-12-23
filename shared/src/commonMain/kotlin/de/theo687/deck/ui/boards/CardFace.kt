@@ -1,5 +1,7 @@
 package de.theo687.deck.ui.boards
 
+import de.theo687.deck.resources.ic_comment
+import de.theo687.deck.resources.Res
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +33,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.theo687.deck.R
 import de.theo687.deck.ui.common.AvatarStack
 import de.theo687.deck.ui.common.BoardSquare
 import de.theo687.deck.ui.common.DeckIcon
@@ -103,7 +104,7 @@ fun CardFace(
                             Text("${checklist.done}/${checklist.total}", fontSize = 13.sp, color = c.ink2)
                         }
                         if (comments > 0) Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            DeckIcon(R.drawable.ic_comment, tint = c.ink2, size = 16.dp)
+                            DeckIcon(Res.drawable.ic_comment, tint = c.ink2, size = 16.dp)
                             Text("$comments", fontSize = 13.sp, color = c.ink2)
                         }
                         if (boardName == null) labels.take(3).forEach { Text(it, fontSize = 13.sp, color = c.ink2, maxLines = 1, modifier = Modifier.align(Alignment.CenterVertically)) }

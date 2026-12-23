@@ -1,6 +1,6 @@
 package de.theo687.deck.ui.common
 
-import androidx.annotation.DrawableRes
+import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.theo687.deck.ui.theme.DeckTheme
 
-data class TabItem(val label: String, @DrawableRes val icon: Int, @DrawableRes val fill: Int, val badge: Int = 0)
+data class TabItem(val label: String, val icon: DrawableResource, val fill: DrawableResource, val badge: Int = 0)
 
 /**
  * Hauptmenü als Karteireiter: Der aktive Reiter hängt am Blatt darüber (mit eingezogenen Ecken)

@@ -1,5 +1,9 @@
 package de.theo687.deck.ui.tasks
 
+import de.theo687.deck.resources.ic_wifi
+import de.theo687.deck.resources.ic_check_circle
+import de.theo687.deck.resources.ic_check
+import de.theo687.deck.resources.Res
 import de.theo687.deck.data.DueDay
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
@@ -50,7 +54,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.theo687.deck.R
 import de.theo687.deck.TasksUi
 import de.theo687.deck.ui.boards.CardFace
 import de.theo687.deck.ui.common.Avatar
@@ -116,8 +119,8 @@ fun TasksScreen(
         val listPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 36.dp)
         when {
             ui.groups.isEmpty() && loading -> Skeletons()
-            ui.groups.isEmpty() && error != null -> StateBlock(R.drawable.ic_wifi, "Keine Verbindung", "Dein Server antwortet nicht. Zuletzt geladene Aufgaben bleiben lesbar.", "Erneut versuchen" to onRetry)
-            ui.groups.isEmpty() -> StateBlock(R.drawable.ic_check_circle, "Nichts zugewiesen", "Sobald dir jemand eine Karte zuweist, erscheint sie hier, egal in welchem Board.")
+            ui.groups.isEmpty() && error != null -> StateBlock(Res.drawable.ic_wifi, "Keine Verbindung", "Dein Server antwortet nicht. Zuletzt geladene Aufgaben bleiben lesbar.", "Erneut versuchen" to onRetry)
+            ui.groups.isEmpty() -> StateBlock(Res.drawable.ic_check_circle, "Nichts zugewiesen", "Sobald dir jemand eine Karte zuweist, erscheint sie hier, egal in welchem Board.")
             else -> RefreshBox(loading, onRetry) {
                 val showPeople = ui.selected.size > 1
                 val picked = day
@@ -125,10 +128,10 @@ fun TasksScreen(
                     if (picked != null) {
                         val list = open.filter { it.dueEpochDay == picked }
                         item("day") { GroupLabel(relDay(picked, today).replaceFirstChar { it.uppercase() }, first = true) }
-                        if (list.isEmpty()) item("none") { StateBlock(R.drawable.ic_check_circle, "Nichts fällig", "Tippe den Tag noch einmal an, um alle Aufgaben zu sehen.") }
+                        if (list.isEmpty()) item("none") { StateBlock(Res.drawable.ic_check_circle, "Nichts fällig", "Tippe den Tag noch einmal an, um alle Aufgaben zu sehen.") }
                         itemsIndexed(list, key = { _, t -> "d-${t.cardId}" }) { n, t -> TaskRow(t, today, showPeople, Modifier.animateItem().dealIn(n), { onTick(t.cardId) }, { onOpen(t.cardId) }) }
                     } else {
-                        if (open.isEmpty()) item("all-done") { StateBlock(R.drawable.ic_check_circle, "Alles erledigt", "Neue Aufgaben erscheinen hier von selbst.") }
+                        if (open.isEmpty()) item("all-done") { StateBlock(Res.drawable.ic_check_circle, "Alles erledigt", "Neue Aufgaben erscheinen hier von selbst.") }
                         var first = true
                         var n = 0
                         ui.groups.forEach { (group, list) ->
@@ -200,7 +203,7 @@ private fun TaskRow(t: TaskItem, today: Long, showPeople: Boolean, modifier: Mod
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (offset.value > 8f) {
-                DeckIcon(R.drawable.ic_check, tint = MaterialTheme.colorScheme.background, size = 22.dp)
+                DeckIcon(Res.drawable.ic_check, tint = MaterialTheme.colorScheme.background, size = 22.dp)
                 Text(if (t.done) "Wieder öffnen" else "Erledigt", color = MaterialTheme.colorScheme.background, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
         }
@@ -233,7 +236,7 @@ private fun TaskRow(t: TaskItem, today: Long, showPeople: Boolean, modifier: Mod
                     Modifier.size(30.dp).clip(CircleShape).background(if (t.done) c.ok else Color.Transparent)
                         .border(2.dp, if (t.done) c.ok else c.ink2, CircleShape),
                     contentAlignment = Alignment.Center,
-                ) { if (t.done) DeckIcon(R.drawable.ic_check, tint = MaterialTheme.colorScheme.background, size = 18.dp) }
+                ) { if (t.done) DeckIcon(Res.drawable.ic_check, tint = MaterialTheme.colorScheme.background, size = 18.dp) }
             }
         }
     }
