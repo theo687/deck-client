@@ -8,7 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-private class MemoryStore : KeyValueStore {
+internal class MemoryStore : KeyValueStore {
     private val values = mutableMapOf<String, Any>()
     override fun getBoolean(key: String, fallback: Boolean) = values[key] as? Boolean ?: fallback
     override fun getInt(key: String, fallback: Int) = values[key] as? Int ?: fallback

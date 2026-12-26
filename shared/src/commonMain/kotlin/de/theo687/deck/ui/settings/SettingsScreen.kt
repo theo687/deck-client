@@ -86,6 +86,7 @@ fun SettingsScreen(
     darkNow: Boolean,
     onBack: () -> Unit,
     onChange: ((SettingsState) -> SettingsState) -> Unit,
+    onWhatsNew: () -> Unit,
     onLogout: () -> Unit,
 ) {
     val c = DeckTheme.colors
@@ -157,6 +158,7 @@ fun SettingsScreen(
             HorizontalDivider(color = c.line, modifier = Modifier.padding(top = 14.dp))
             platform.updates()
             platform.battery()
+            OutlineButton("Was ist neu", onWhatsNew, Modifier.padding(top = 12.dp))
             OutlineButton(if (accounts.size > 1) "Von ${account?.name.orEmpty()} abmelden" else "Abmelden", onLogout, Modifier.padding(top = 12.dp))
         }
     }

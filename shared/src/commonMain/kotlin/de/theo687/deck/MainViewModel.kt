@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.theo687.deck.data.DeckRepository
 import de.theo687.deck.data.ToggleResult
+import de.theo687.deck.data.WhatsNew
 import de.theo687.deck.data.local.CardEntity
 import de.theo687.deck.data.local.StackEntity
 import de.theo687.deck.data.remote.AttachmentDto
@@ -108,6 +109,18 @@ class MainViewModel(private val platform: DeckPlatform) : ViewModel() {
     }
 
     val settings = MutableStateFlow(platform.settings.load())
+
+    /** „Was ist neu“: nach einem Update einmal von selbst, sonst über die Einstellungen. */
+    val showWhatsNew = MutableStateFlow(WhatsNew.isPending(platform.meta, loggedIn = session.value != null))
+
+    fun openWhatsNew() {
+        showWhatsNew.value = true
+    }
+
+    fun closeWhatsNew() {
+        WhatsNew.markSeen(platform.meta)
+        showWhatsNew.value = false
+    }
 
     fun updateSettings(change: (SettingsState) -> SettingsState) {
         val old = settings.value
