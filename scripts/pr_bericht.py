@@ -49,7 +49,8 @@ def lint(ordner):
             if ort is not None:
                 pfad = f"{Path(ort.get('file', '')).name}:{ort.get('line', '?')}"
             funde.append((issue.get("severity", ""), issue.get("id", ""), pfad, issue.get("message", "")))
-    return len(berichte), funde
+    # Dieselbe Meldung kommt mehrfach vor (je Bibliothek und je Modul).
+    return len(berichte), list(dict.fromkeys(funde))
 
 
 def bericht(ordner, env):
