@@ -1,32 +1,38 @@
 ---
 name: pr-artifact
-description: Veröffentlicht Screenshots, Vorher/Nachher-Vergleiche oder Berichte als PR-Artifact. Nutzen bei Pull Requests mit sichtbaren UI-Änderungen oder wenn nach Belegen für einen PR gefragt wird.
+description: Erklärt die Änderungen eines Pull Requests verständlich als PR-Artifact "Was-ist-neu". Nutzen nach dem Öffnen jedes Pull Requests und nach neuen Commits darauf.
 ---
 
-# PR-Artifacts
+# PR-Artifact "Was-ist-neu"
 
-Tab "Artifacts" eines Pull Requests (GitHub Public Preview). Den Bericht zu Tests, Lint und APKs
-legt die CI selbst unter `CI-Bericht` ab; diesen Namen nicht überschreiben.
+Tab "Artifacts" eines Pull Requests (GitHub Public Preview). Es soll in unter einer Minute klar machen,
+was sich ändert, ohne den Code zu lesen. Kein Testprotokoll, keine Dateiliste, kein Diff in Prosa.
 
-## Wann
-- Sichtbare UI-Änderung: Artifact `UI-Vergleich` mit Vorher/Nachher-Screenshots.
-- Gleicher Name = neue Version desselben Artifacts. Nach neuen Commits neu veröffentlichen.
+## Aufbau (Deutsch, Alltagssprache)
 
-## Veröffentlichen (mit Bildern)
-Einmalig: `gh extension install github/gh-pr-artifact`
+1. **Kurz gesagt:** ein bis zwei Sätze, was man jetzt anders erlebt.
+2. **Vorher / Nachher:** Tabelle aus Sicht der Person, die die App benutzt.
+3. **So sieht es aus:** bei UI-Änderungen Screenshots. Ohne Screenshot eine einfache Skizze,
+   ausdrücklich als Skizze bezeichnet.
+4. **Warum:** das Problem dahinter. Vermutungen als Vermutung kennzeichnen.
+5. **Bitte ausprobieren:** wenige konkrete Schritte am Gerät.
+
+Fachbegriffe und Klassennamen weglassen. Bei reinen Umbauten ehrlich "Für dich ändert sich nichts Sichtbares" schreiben.
+
+## Veröffentlichen
 
 ```sh
-gh pr-artifact publish <PR> ui-vergleich.md --name "UI-Vergleich" --commit <voller Head-SHA> --attach vorher.png --attach nachher.png
+gh api -X PUT repos/theo687/deck-client/pulls/<PR>/artifacts/Was-ist-neu -F body=@was-ist-neu.md -f type=generic -f commit_oid=<voller Head-SHA>
 ```
 
-Bilder im Markdown mit ihrem lokalen Pfad einbinden (`![Vorher](vorher.png)`). Grenzen: Bilder 10 MB, Videos 100 MB.
+Gleicher Name = neue Version. Mit Screenshots (einmalig `gh extension install github/gh-pr-artifact`):
 
-## Ohne Extension (nur Text oder HTML)
 ```sh
-gh api -X PUT repos/theo687/deck-client/pulls/<PR>/artifacts/<Name> -F body=@datei.md -f type=generic -f commit_oid=<SHA>
+gh pr-artifact publish <PR> was-ist-neu.md --name Was-ist-neu --commit <SHA> --attach vorher.png --attach nachher.png
 ```
-`type=embedded_html` für interaktives HTML: alles inline, keine externen Dateien, Bilder als data-URI.
+
+Bilder im Markdown mit ihrem lokalen Pfad einbinden (`![Vorher](vorher.png)`).
 
 ## Regeln
-- Keine Zugangsdaten, Server-Adressen oder echten Board-Inhalte: das Repo ist öffentlich. Nur Testdaten.
-- Schlägt das Veröffentlichen fehl (fehlendes Token-Recht, Preview), die Meldung nennen und nicht umgehen.
+- Das Repo ist öffentlich: keine Zugangsdaten, Server-Adressen oder echten Board-Inhalte.
+- Schlägt das Veröffentlichen fehl, die Meldung nennen und nicht umgehen.

@@ -16,8 +16,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    outputs:
-      download-url: ${{ steps.dateien.outputs.artifact-url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -28,7 +26,6 @@ jobs:
       - name: Lint, Unit-Tests, Debug- und Release-APK (minifiziert)
         run: ./gradlew --no-daemon lintDebug testDebugUnitTest assembleDebug assembleRelease
       - uses: actions/upload-artifact@v4
-        id: dateien
         if: always()
         with:
           name: reports-und-apk
@@ -36,9 +33,6 @@ jobs:
             androidApp/build/outputs/apk/debug/*.apk
             androidApp/build/outputs/apk/release/*.apk
             androidApp/build/reports/
-            androidApp/build/test-results/
-            shared/build/reports/
-            shared/build/test-results/
           if-no-files-found: ignore
 
   # Prüft den iOS-Code auf Linux, weil macOS-Runner oft gar nicht zugeteilt werden.
@@ -60,46 +54,3 @@ jobs:
         run: >
           ./gradlew --no-daemon -Pkotlin.native.enableKlibsCrossCompilation=true
           :shared:compileKotlinIosArm64 :shared:compileTestKotlinIosSimulatorArm64
-
-  # Legt den Bericht im Tab "Artifacts" des Pull Requests ab (Public Preview).
-  # Eigener Job, damit der Build selbst ohne Schreibrechte läuft. Forks und Dependabot
-  # bekommen nur ein Lese-Token und werden deshalb übersprungen.
-  pr-bericht:
-    needs: [build, ios-compile]
-    if: >-
-      !cancelled() && github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.actor != 'dependabot[bot]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        # Fehlt, wenn der Build keine Dateien erzeugt hat; der Bericht sagt das dann.
-        continue-on-error: true
-        with:
-          name: reports-und-apk
-          path: ${{ runner.temp }}/ci
-      - name: Bericht als PR-Artifact veröffentlichen
-        # Die Funktion ist eine Preview: Ein Ausfall soll keinen PR rot färben.
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BUILD_ERGEBNIS: ${{ needs.build.result }}
-          IOS_ERGEBNIS: ${{ needs.ios-compile.result }}
-          DOWNLOAD_URL: ${{ needs.build.outputs.download-url }}
-          COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
-          LAUF_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          PR_NUMMER: ${{ github.event.pull_request.number }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/ci"
-          python3 scripts/pr_bericht.py "$RUNNER_TEMP/ci" > "$RUNNER_TEMP/bericht.md"
-          cat "$RUNNER_TEMP/bericht.md" >> "$GITHUB_STEP_SUMMARY"
-          gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMMER/artifacts/CI-Bericht" \
-            -F body=@"$RUNNER_TEMP/bericht.md" -f type=generic -f commit_oid="$COMMIT_SHA" \
-            || { echo "::warning::PR-Artifact konnte nicht veröffentlicht werden"; exit 1; }
