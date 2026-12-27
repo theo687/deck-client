@@ -9,13 +9,11 @@ data class NewsItem(val title: String, val text: String, val platform: String? =
  * Vor einem Release: [ITEMS] ersetzen und [REVISION] um eins erhöhen, sonst bleibt der Screen aus.
  */
 object WhatsNew {
-    const val REVISION = 1
+    const val REVISION = 2
 
     private val ITEMS = listOf(
-        NewsItem("Karten löschen", "Karten lassen sich jetzt entfernen, auch ohne Netz. Der Server wird später abgeglichen."),
-        NewsItem("Beschreibung sicher speichern", "Speichern-Knopf direkt unter dem Text. Beim Schließen geht nichts mehr verloren, und abgelehnte Änderungen werden gemeldet."),
-        NewsItem("Ruhigerer Board-Übergang", "Beim Öffnen eines Boards scheint die Liste nicht mehr durch."),
-        NewsItem("Aufgaben-Widget", "Deine Aufgaben direkt auf dem Homescreen.", platform = "iOS"),
+        NewsItem("Board öffnet sofort", "Nach dem Tippen auf ein Board bleibt die Übersicht nicht mehr kurz stehen.", platform = "iOS"),
+        NewsItem("Updates über SideStore", "Jede neue Version bekommt eine eigene Nummer, damit SideStore sie als Update anbieten kann.", platform = "iOS"),
     )
 
     fun items(platform: String): List<NewsItem> = ITEMS.filter { it.platform == null || it.platform == platform }

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import de.theo687.deck.data.DeckRepository
 import de.theo687.deck.data.ToggleResult
 import de.theo687.deck.data.WhatsNew
+import de.theo687.deck.shared.platformName
 import de.theo687.deck.data.local.CardEntity
 import de.theo687.deck.data.local.StackEntity
 import de.theo687.deck.data.remote.AttachmentDto
@@ -111,7 +112,10 @@ class MainViewModel(private val platform: DeckPlatform) : ViewModel() {
     val settings = MutableStateFlow(platform.settings.load())
 
     /** „Was ist neu“: nach einem Update einmal von selbst, sonst über die Einstellungen. */
-    val showWhatsNew = MutableStateFlow(WhatsNew.isPending(platform.meta, loggedIn = session.value != null))
+    val showWhatsNew = MutableStateFlow(
+        // Ohne Punkte für diese Plattform erscheint der Screen nicht von selbst.
+        WhatsNew.isPending(platform.meta, loggedIn = session.value != null) && WhatsNew.items(platformName).isNotEmpty(),
+    )
 
     fun openWhatsNew() {
         showWhatsNew.value = true
