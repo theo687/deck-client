@@ -28,6 +28,8 @@ Repo → Settings → Secrets and variables → Actions:
 
 ## 3. Release auslösen
 
+Vorher die Neuigkeiten für den „Was ist neu“-Screen in `shared/src/commonMain/kotlin/de/theo687/deck/data/WhatsNew.kt` ersetzen und dort `REVISION` um eins erhöhen.
+
 ```
 git tag v0.1.0-beta.1   # Pre-release; für ein normales Release z. B. v0.2.0
 git push origin v0.1.0-beta.1

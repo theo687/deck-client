@@ -1,6 +1,9 @@
 package de.theo687.deck
 
 import de.theo687.deck.data.DueDay
+import de.theo687.deck.data.WhatsNew
+import de.theo687.deck.shared.platformName
+import de.theo687.deck.ui.whatsnew.WhatsNewScreen
 import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -113,6 +116,12 @@ fun DeckRoot(vm: MainViewModel, ui: DeckUiPlatform, widgetBoard: Pair<Long, Bool
                         darkNow = mode == ThemeMode.Dark || (mode == ThemeMode.System && isSystemInDarkTheme()),
                     )
                 }
+                // Liegt über der Oberfläche, damit sie beim Schließen unverändert dasteht.
+                val whatsNew by vm.showWhatsNew.collectAsStateWithLifecycle()
+                if (whatsNew) {
+                    PlatformBackHandler(enabled = true, onBack = vm::closeWhatsNew)
+                    WhatsNewScreen(WhatsNew.items(platformName), onClose = vm::closeWhatsNew)
+                }
             }
         }
     }
@@ -208,7 +217,7 @@ private fun MainShell(vm: MainViewModel, ui: DeckUiPlatform, widgetBoard: Pair<L
                     inSettings -> SettingsScreen(
                         ui.settings(settings, vm::updateSettings), settings, account = account, accounts = accountList,
                         onSwitchAccount = vm::switchAccount, onAddAccount = vm::addAccount, darkNow = darkNow, onBack = { settingsOpen = false },
-                        onChange = vm::updateSettings, onLogout = vm::logout,
+                        onChange = vm::updateSettings, onWhatsNew = vm::openWhatsNew, onLogout = vm::logout,
                     )
                     boardId != null -> {
                         val stacks by remember(boardId) { vm.stacks(boardId) }.collectAsStateWithLifecycle(emptyList())
