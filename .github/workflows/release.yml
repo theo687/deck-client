@@ -134,7 +134,7 @@ jobs:
           xcodegen generate --spec iosApp/project.yml
           xcodebuild -project iosApp/Deck.xcodeproj -scheme Deck -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build/device \
-            MARKETING_VERSION="$DECK_VERSION_BASE" CURRENT_PROJECT_VERSION="$DECK_VERSION_CODE" \
+            MARKETING_VERSION="$DECK_IOS_VERSION" CURRENT_PROJECT_VERSION="$DECK_VERSION_CODE" \
             CODE_SIGNING_ALLOWED=NO build
           scripts/package-ipa.sh build/device/Build/Products/Release-iphoneos/Deck.app "deck-$TAG.ipa"
       - name: IPA an das Release hängen

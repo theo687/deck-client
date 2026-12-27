@@ -6,6 +6,8 @@ import de.theo687.deck.shared.platformName
 import de.theo687.deck.ui.whatsnew.WhatsNewScreen
 import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -76,6 +78,7 @@ import de.theo687.deck.ui.boards.BoardScreen
 import de.theo687.deck.ui.boards.BoardsScreen
 import de.theo687.deck.ui.boards.DueSummary
 import de.theo687.deck.ui.common.boardColor
+import de.theo687.deck.ui.common.boardFlyTransition
 import de.theo687.deck.ui.common.TabBar
 import de.theo687.deck.ui.common.TabItem
 import de.theo687.deck.ui.tasks.TaskGroup
@@ -210,7 +213,11 @@ private fun MainShell(vm: MainViewModel, ui: DeckUiPlatform, widgetBoard: Pair<L
         Box(Modifier.padding(padding)) {
             AnimatedContent(
                 targetState = Triple(openBoardId, settingsOpen, tab),
-                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                transitionSpec = {
+                    // Ohne Flug-Übergang steht das Board sofort da, sonst bliebe die Liste beim Ausblenden kurz sichtbar.
+                    if (!boardFlyTransition && initialState.first == null && targetState.first != null) EnterTransition.None togetherWith ExitTransition.None
+                    else fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+                },
                 label = "screen",
             ) { (boardId, inSettings, currentTab) ->
                 when {
@@ -243,7 +250,8 @@ private fun MainShell(vm: MainViewModel, ui: DeckUiPlatform, widgetBoard: Pair<L
                         onCustomize = { customizeBoardId = it.id },
                         onOpen = { b, rect ->
                             openBoardTitle = b.title
-                            fly = FlyState(rect, boardColor(b.color, boards.indexOf(b)), b.id)
+                            if (boardFlyTransition) fly = FlyState(rect, boardColor(b.color, boards.indexOf(b)), b.id)
+                            else openBoardId = b.id
                         },
                     )
                     currentTab == Tab.Changes -> ChangesScreen(
