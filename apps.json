@@ -14,10 +14,22 @@
       "tintColor": "#A9C4EB",
       "category": "utilities",
       "appPermissions": {
-        "entitlements": [],
+        "entitlements": [
+          "com.apple.security.application-groups"
+        ],
         "privacy": {}
       },
       "versions": [
+        {
+          "version": "0.2.0",
+          "buildVersion": "20005",
+          "marketingVersion": "0.2.0-beta.5",
+          "date": "2026-12-27T10:44:21Z",
+          "localizedDescription": "## What's Changed\n* Kartenbeschreibung zuverlässig speichern (#43) by @theo687 in https://github.com/theo687/deck-client/pull/44\n* iOS-Feedback: Karten löschen, Statusleiste, unterer Rand, Board-Übergang by @theo687 in https://github.com/theo687/deck-client/pull/41\n* iOS: Aufgaben-Widget by @theo687 in https://github.com/theo687/deck-client/pull/42\n* PR-Artifacts: Änderungen verständlich erklären by @theo687 in https://github.com/theo687/deck-client/pull/45\n* „Was ist neu“-Screen beim ersten Start nach einem Update by @theo687 in https://github.com/theo687/deck-client/pull/46\n\n\n**Full Changelog**: https://github.com/theo687/deck-client/compare/v0.2.0-beta.4...v0.2.0-beta.5",
+          "downloadURL": "https://github.com/theo687/deck-client/releases/download/v0.2.0-beta.5/deck-v0.2.0-beta.5.ipa",
+          "size": 15567760,
+          "minOSVersion": "16.0"
+        },
         {
           "version": "0.2.0",
           "buildVersion": "20004",
