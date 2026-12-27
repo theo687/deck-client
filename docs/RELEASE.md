@@ -53,6 +53,8 @@ https://raw.githubusercontent.com/theo687/deck-client/sidestore/apps.json
 
 Danach erscheint Deck in der Quelle, neue Releases (auch Betas) bietet SideStore als Update an. Die Quelle entsteht beim ersten Release mit IPA.
 
+iOS zeigt eine eigene Versionsnummer, damit SideStore jedes Release als Update erkennt: Die dritte Stelle ist Patch × 100 + Beta-Nummer (`v0.2.0-beta.6` → 0.2.6, `v0.2.0` → 0.2.99). In der Quelle steht weiterhin der Tag-Name.
+
 ### Widget
 
 Beim Installieren fragt SideStore nach den App-Erweiterungen: **behalten**, sonst fehlt das Widget. Mit einer kostenlosen Apple-ID zählt das Widget als zweite App-ID (höchstens 10 in 7 Tagen). Danach die App einmal öffnen und das Widget „Aufgaben“ zum Homescreen hinzufügen.

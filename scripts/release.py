@@ -25,6 +25,20 @@ def version(tag):
     return name, f"{major}.{minor}.{patch}", major * 1_000_000 + minor * 10_000 + patch * 100 + number
 
 
+# Bis zu diesem Code tragen die veröffentlichten IPAs nur die Basisversion (z. B. 0.2.0).
+LAST_PLAIN_IOS_CODE = 20005
+
+
+def ios_version(base, code):
+    """CFBundleShortVersionString: je Release eine neue Nummer, weil SideStore Updates sonst übersieht.
+
+    Die dritte Stelle ist Patch*100 + Beta-Nr. (v0.2.0-beta.6 = 0.2.6, v0.2.0 = 0.2.99).
+    """
+    if code <= LAST_PLAIN_IOS_CODE:
+        return base
+    return f"{code // 1_000_000}.{code // 10_000 % 100}.{code % 10_000}"
+
+
 def source(releases):
     """Alle Releases mit IPA, neueste zuerst (SideStore nimmt den ersten Eintrag als aktuell)."""
     versions = []
@@ -36,7 +50,7 @@ def source(releases):
             continue
         name, base, code = version(release["tag_name"])
         versions.append({
-            "version": base,
+            "version": ios_version(base, code),
             "buildVersion": str(code),
             "marketingVersion": name,
             "date": release["published_at"],
@@ -71,7 +85,7 @@ def source(releases):
 if __name__ == "__main__":
     if sys.argv[1] == "version":
         name, base, code = version(sys.argv[2])
-        print(f"DECK_VERSION_NAME={name}\nDECK_VERSION_BASE={base}\nDECK_VERSION_CODE={code}")
+        print(f"DECK_VERSION_NAME={name}\nDECK_IOS_VERSION={ios_version(base, code)}\nDECK_VERSION_CODE={code}")
     elif sys.argv[1] == "source":
         with open(sys.argv[2], encoding="utf-8") as file:
             result = source(json.load(file))

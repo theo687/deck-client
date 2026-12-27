@@ -50,6 +50,7 @@ fun WhatsNewScreen(items: List<NewsItem>, onClose: () -> Unit) {
                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             ) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
+                    if (items.isEmpty()) Text("In dieser Version gibt es für dein Gerät nichts Neues.", fontSize = 15.sp, color = c.ink2, modifier = Modifier.padding(horizontal = 4.dp, vertical = 14.dp))
                     items.forEach { item ->
                         Row(Modifier.padding(horizontal = 4.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             Box(Modifier.padding(top = 7.dp).size(9.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
