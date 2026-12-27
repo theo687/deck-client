@@ -21,6 +21,16 @@
       },
       "versions": [
         {
+          "version": "0.2.6",
+          "buildVersion": "20006",
+          "marketingVersion": "0.2.0-beta.6",
+          "date": "2026-12-27T19:35:18Z",
+          "localizedDescription": "## What's Changed\n* Release-Workflow manuell startbar, baut fehlende Pakete nach by @theo687 in https://github.com/theo687/deck-client/pull/47\n* iOS: Board sofort öffnen, SideStore-Updates erkennbar machen by @theo687 in https://github.com/theo687/deck-client/pull/48\n\n\n**Full Changelog**: https://github.com/theo687/deck-client/compare/v0.2.0-beta.5...v0.2.0-beta.6",
+          "downloadURL": "https://github.com/theo687/deck-client/releases/download/v0.2.0-beta.6/deck-v0.2.0-beta.6.ipa",
+          "size": 15568183,
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "0.2.0",
           "buildVersion": "20005",
           "marketingVersion": "0.2.0-beta.5",
