@@ -37,9 +37,13 @@ git push origin v0.1.0-beta.1
 
 Die signierte APK hängt danach am GitHub-Release und lässt sich auf dem Handy installieren.
 
+## Fehlende Pakete nachbauen
+
+GitHub → **Actions → Release → Run workflow**, Branch `main` lassen. Ohne Tag-Angabe nimmt der Lauf das neueste Release; sonst das Tag eintragen (nötig, wenn zu einem Tag noch gar kein Release existiert). Gebaut wird nur, was am Release fehlt (APK, IPA), und zwar aus dem Stand des Tags. Danach wird die SideStore-Quelle aktualisiert.
+
 ## iOS: IPA und SideStore-Quelle
 
-Derselbe Tag baut nach der APK auch eine unsignierte `deck-<tag>.ipa`, hängt sie ans Release und aktualisiert die SideStore-Quelle. Secrets braucht das nicht. GitHub teilt macOS-Runner manchmal nicht zu; dann im Lauf **Re-run failed jobs** klicken.
+Derselbe Tag baut nach der APK auch eine unsignierte `deck-<tag>.ipa`, hängt sie ans Release und aktualisiert die SideStore-Quelle. Secrets braucht das nicht. GitHub teilt macOS-Runner manchmal nicht zu; dann die fehlenden Pakete nachbauen (siehe unten).
 
 Einmalig auf dem iPhone: in SideStore unter **Sources → +** diese Adresse hinzufügen:
 

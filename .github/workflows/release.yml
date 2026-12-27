@@ -2,19 +2,69 @@ name: Release
 
 # Startet bei einem Tag wie v0.2.0 (Release) oder v0.2.0-beta.1 (Pre-release, jedes Tag mit Bindestrich).
 # Ohne Signatur-Secrets bricht der Lauf ab, weil eine unsignierte APK nicht installierbar ist.
+# Manuell (Actions > Release > Run workflow): baut nur die Pakete nach, die am Release fehlen.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag, z. B. v0.2.0-beta.5 (leer = neuestes Release)"
+        required: false
+        type: string
 
 permissions:
   contents: write
 
 jobs:
+  # Bestimmt das Tag und welche Pakete fehlen. Ein Tag-Push baut immer beide.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      apk: ${{ steps.plan.outputs.apk }}
+      ipa: ${{ steps.plan.outputs.ipa }}
+    steps:
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          apk=true
+          ipa=true
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag="$INPUT_TAG"
+            if [ -z "$tag" ]; then
+              tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+                --jq '[.[] | select(.draft | not)] | max_by(.published_at) | .tag_name // empty')
+            fi
+            if [[ ! "$tag" =~ ^v[0-9][0-9A-Za-z.-]*$ ]] || ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null; then
+              echo "::error::Kein gültiges, vorhandenes Tag: '$tag'"
+              exit 1
+            fi
+            # Schlägt die Abfrage fehl, bricht der Lauf ab, statt Vorhandenes zu überschreiben.
+            assets=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq ".[] | select(.tag_name == \"$tag\") | .assets[].name")
+            if grep -qxF "deck-$tag.apk" <<<"$assets"; then apk=false; fi
+            if grep -qxF "deck-$tag.ipa" <<<"$assets"; then ipa=false; fi
+          fi
+          printf 'tag=%s\napk=%s\nipa=%s\n' "$tag" "$apk" "$ipa" >> "$GITHUB_OUTPUT"
+          echo "Release $tag: APK bauen=$apk, IPA bauen=$ipa" | tee -a "$GITHUB_STEP_SUMMARY"
+
   release:
+    needs: plan
+    if: needs.plan.outputs.apk == 'true'
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -32,38 +82,50 @@ jobs:
             exit 1
           fi
       - name: Version aus Tag ableiten
-        run: python3 scripts/release.py version "$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+        run: python3 scripts/release.py version "$TAG" >> "$GITHUB_ENV"
       - name: Release-APK bauen
         env:
           DECK_KEYSTORE_PASSWORD: ${{ secrets.DECK_KEYSTORE_PASSWORD }}
           DECK_KEY_ALIAS: ${{ secrets.DECK_KEY_ALIAS }}
           DECK_KEY_PASSWORD: ${{ secrets.DECK_KEY_PASSWORD }}
         run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
-      - name: GitHub-Release anlegen
+      - name: GitHub-Release anlegen oder APK nachreichen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK="androidApp/build/outputs/apk/release/deck-$GITHUB_REF_NAME.apk"
+          APK="androidApp/build/outputs/apk/release/deck-$TAG.apk"
           cp androidApp/build/outputs/apk/release/androidApp-release.apk "$APK"
-          FLAGS=""
-          case "$GITHUB_REF_NAME" in *-*) FLAGS="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" "$APK" --title "$GITHUB_REF_NAME" --generate-notes $FLAGS
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            FLAGS=""
+            case "$TAG" in *-*) FLAGS="--prerelease" ;; esac
+            gh release create "$TAG" "$APK" --title "$TAG" --generate-notes $FLAGS
+          fi
 
   # Läuft nach dem Android-Release, damit ein fehlender macOS-Runner die APK nicht aufhält.
   # Bricht dieser Job ab, reicht "Re-run failed jobs".
   ios:
-    needs: release
+    needs: [plan, release]
+    # "skipped" heißt: die APK hängt schon am Release.
+    if: >-
+      !cancelled() && needs.plan.outputs.ipa == 'true' &&
+      (needs.release.result == 'success' || needs.release.result == 'skipped')
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - name: Version aus Tag ableiten
-        run: python3 scripts/release.py version "$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+        run: python3 scripts/release.py version "$TAG" >> "$GITHUB_ENV"
       - name: Kotlin/Native-Toolchain bereitstellen
         run: ./gradlew --no-daemon commonizeNativeDistribution
       - name: Unsignierte IPA bauen
@@ -74,15 +136,21 @@ jobs:
             -destination 'generic/platform=iOS' -derivedDataPath build/device \
             MARKETING_VERSION="$DECK_VERSION_BASE" CURRENT_PROJECT_VERSION="$DECK_VERSION_CODE" \
             CODE_SIGNING_ALLOWED=NO build
-          scripts/package-ipa.sh build/device/Build/Products/Release-iphoneos/Deck.app "deck-$GITHUB_REF_NAME.ipa"
+          scripts/package-ipa.sh build/device/Build/Products/Release-iphoneos/Deck.app "deck-$TAG.ipa"
       - name: IPA an das Release hängen
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" "deck-$GITHUB_REF_NAME.ipa" --clobber
+        run: gh release upload "$TAG" "deck-$TAG.ipa" --clobber
 
   # apps.json liegt auf dem Branch "sidestore", damit die Quell-URL immer gleich bleibt.
   sidestore-source:
-    needs: ios
+    needs: [plan, ios]
+    # Manuell auch ohne neue IPA, falls beim ersten Lauf nur die Quelle fehlgeschlagen ist.
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      (needs.ios.result == 'success' || (github.event_name == 'workflow_dispatch' && needs.ios.result == 'skipped'))
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -106,5 +174,5 @@ jobs:
           git add apps.json
           if git diff --cached --quiet; then exit 0; fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -qm "SideStore-Quelle für $GITHUB_REF_NAME"
+            commit -qm "SideStore-Quelle für $TAG"
           git push -q origin sidestore
